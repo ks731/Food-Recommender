@@ -13,11 +13,8 @@ from sklearn.metrics import silhouette_score
 from sklearn.decomposition import PCA
 from matplotlib import font_manager
 
-here = Path(__file__).resolve()
-PROJECT_ROOT = here.parent.parent
-DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
-RESULTS_DIR = PROJECT_ROOT / "results"
-SLIDES_DIR = PROJECT_ROOT / "docs" / "slides"
+import dataset
+from dataset import RESULTS_DIR, SLIDES_DIR   # per-dataset folders (see dataset.py)
 
 installed_fonts = {f.name for f in font_manager.fontManager.ttflist}
 if "IBM Plex Sans" in installed_fonts:
@@ -105,25 +102,31 @@ def evaluate_by_k(profiles, labels_by_k):
 
 
 if __name__ == "__main__":
-    scaled = pd.read_csv(DATA_PROCESSED / "nutrients_scaled.csv", index_col="fdc_id")
+    scaled = dataset.load_scaled()
     scan = scan_k(scaled, range(2, 16))
     print(scan.round(3))
-    RESULTS_DIR.mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    SLIDES_DIR.mkdir(parents=True, exist_ok=True)
     scan.to_csv(RESULTS_DIR / "k_check.csv")
     fig = plot_elbow(scan)
     fig.savefig(SLIDES_DIR / "elbow_silhouette.png", dpi=200)
 
     coords, explained = pca_2d(scaled)
     print(f"PC1 + PC2 explain {explained.sum():.1%} of the variance")
-    saved_k8 = pd.read_csv(DATA_PROCESSED / "cluster_labels.csv", index_col="fdc_id").squeeze("columns")
+    saved_k8 = dataset.load_labels()
     labels_by_k = {}
     for k in (8, 4):
         labels = fit_labels(scaled, k)
-        labels_by_k[k] = labels
         if k == 8:
-            print("k = 8 labels match cluster_labels.csv:", (labels == saved_k8.reindex(labels.index)).all())
+            # Same groups as the saved labels? (numbers may differ: the combined labels are renumbered
+            # to match the SR Legacy clusters). Use the saved numbering so figures match across datasets
+            saved = saved_k8.reindex(labels.index)
+            same_groups = (pd.crosstab(labels, saved) > 0).sum(axis=1).eq(1).all()
+            print("k = 8 groups match the saved cluster labels:", same_groups)
+            labels = saved
+        labels_by_k[k] = labels
         if k == 4:
-            labels.to_csv(DATA_PROCESSED / "cluster_labels_k4.csv")
+            labels.to_csv(dataset.LABELS_K4_PATH)
         fig = plot_pca_clusters(coords, labels, explained)
         fig.savefig(SLIDES_DIR / f"pca_clusters_k{k}.png", dpi=200)
 

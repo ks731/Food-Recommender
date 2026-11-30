@@ -6,14 +6,11 @@ from constraints import (filter_by_sodium, filter_by_kidney, sodium_cap_per_100g
 from user_profiles import make_profile, PRESETS
 
 
-here = Path(__file__).resolve()
-PROJECT_ROOT = here.parent.parent
-DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
-DATA_RAW = PROJECT_ROOT / "data" / "raw"
+import dataset
 
-food_descriptions = pd.read_csv(DATA_RAW / "food.csv", index_col="fdc_id", usecols=["fdc_id","description"])
-scaled_table = pd.read_csv(DATA_PROCESSED / "nutrients_scaled.csv", index_col="fdc_id")
-cluster_labels = pd.read_csv(DATA_PROCESSED / "cluster_labels.csv", index_col="fdc_id").squeeze("columns")
+food_descriptions = dataset.load_descriptions()
+scaled_table = dataset.load_scaled()
+cluster_labels = dataset.load_labels()
 
 def compute_centroids(df, labels):
     """Returns the average of the foods in each cluster"""

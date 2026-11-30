@@ -17,7 +17,8 @@ from evaluate import make_profiles, make_salty_profiles, recommend  # noqa: E402
 from constraints import kidney_table, KIDNEY_CAPS, PHOSPHORUS_COLUMN  # noqa: E402
 from user_profiles import add_kidney  # noqa: E402
 
-OUT = Path(__file__).resolve().parent
+from dataset import SLIDES_DIR as OUT  # noqa: E402  (docs/slides/ or docs/slides/combined/)
+OUT.mkdir(parents=True, exist_ok=True)
 TIER = 1500
 LABELS = {"Sodium, Na": "Sodium < 500 mg", "Potassium, K": "Potassium < 450 mg",
           PHOSPHORUS_COLUMN: "Phosphorus < 250 mg", "Protein": "Protein < 15 g"}

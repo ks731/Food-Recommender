@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from evaluate import make_profiles, recommend, SODIUM_COLUMN  # noqa: E402
 
-OUT = Path(__file__).resolve().parent
+from dataset import SLIDES_DIR as OUT  # noqa: E402  (docs/slides/ or docs/slides/combined/)
+OUT.mkdir(parents=True, exist_ok=True)
 USER = "random33_1500"   # wants high-calorie foods, 1,500 mg/day plan (same user as the case study)
 PORTIONS = [100, 200]
 

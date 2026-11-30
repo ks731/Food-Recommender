@@ -13,7 +13,8 @@ sys.path.insert(0, str(ROOT / "src"))
 from evaluate import make_profiles, make_salty_profiles, recommend, violation_rate  # noqa: E402
 from constraints import selected_table, filter_by_sodium  # noqa: E402
 
-OUT = Path(__file__).resolve().parent
+from dataset import SLIDES_DIR as OUT  # noqa: E402  (docs/slides/ or docs/slides/combined/)
+OUT.mkdir(parents=True, exist_ok=True)
 TIER = 1500                       # mg/day plan shown
 GRAMS = [50, 100, 150, 200, 300]  # portion sizes compared
 

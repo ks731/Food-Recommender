@@ -43,6 +43,16 @@ pip install -r requirements.txt
 runnable — will include exact commands to preprocess data, generate
 recommendations, and run the evaluation script.)
 
+### Optional: SR Legacy + FNDDS combined data (11,499 foods)
+1. From [FoodData Central downloads](https://fdc.nal.usda.gov/download-datasets), get
+   **Survey Foods (FNDDS) 2021–2023, CSV** and unzip it into `data/raw/`, so the folder
+   `data/raw/FoodData_Central_survey_food_csv_2024-10-31/` exists.
+2. Clean and combine:  `python3 src/combine_data.py`
+3. Run anything on the combined foods by setting `DATASET=combined`, for example
+   `DATASET=combined python3 src/evaluate.py` or `DATASET=combined python3 -m pytest`.
+   Results go to `results/combined/` and figures to `docs/slides/combined/`.
+   Without `DATASET`, everything uses SR Legacy only, exactly as before.
+
 ## Repository Structure
 - `src/` — pipeline modules: preprocessing, clustering, constraints, ranking,
   user_profiles, evaluate
