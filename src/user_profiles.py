@@ -1,11 +1,7 @@
 import pandas as pd
-from pathlib import Path
+import dataset
 
-here = Path(__file__).resolve()
-PROJECT_ROOT = here.parent.parent
-DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
-
-scaled_table = pd.read_csv(DATA_PROCESSED / "nutrients_scaled.csv", index_col="fdc_id")
+scaled_table = dataset.load_scaled()
 
 def baseline_profile(df):
     """Returns a series of 23 nutrient columns' medians"""

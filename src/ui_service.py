@@ -4,6 +4,7 @@ size) into plain dictionaries that the page can draw. It reuses the existing pip
 """
 import pandas as pd
 from pathlib import Path
+import dataset
 from ranking import (recommend, rank_by_similarity, clusters_by_distance, cluster_centroids,
                      cluster_labels, scaled_table, make_profile, food_descriptions, PRESETS)
 from constraints import selected_table, SODIUM_COLUMN, filter_by_sodium
@@ -35,6 +36,8 @@ CHIP_COLUMNS = ["Energy (KCAL)", "Protein", "Carbohydrate, by difference", "Fibe
 def load_food_groups():
     """Returns a food group name per fdc_id (e.g. 'Poultry Products') from the raw USDA tables.
     Returns an empty series when food_category.csv or the category column is not in data/raw/"""
+    if dataset.COMBINED:     # combine_data.py already joined both datasets' food groups
+        return pd.read_csv(dataset.DATA_PROCESSED / "combined_foods.csv", index_col="fdc_id")["category"]
     try:
         food = pd.read_csv(DATA_RAW / "food.csv", usecols=["fdc_id", "food_category_id"], index_col="fdc_id")
         categories = pd.read_csv(DATA_RAW / "food_category.csv")

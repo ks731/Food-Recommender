@@ -9,9 +9,7 @@ from constraints import (selected_table, sodium_cap_per_100g, portion_grams, loa
                          kidney_table, KIDNEY_CAPS)
 from pathlib import Path
 
-here = Path(__file__).resolve()
-PROJECT_ROOT = here.parent.parent
-RESULTS_DIR = PROJECT_ROOT / "results"
+from dataset import PROJECT_ROOT, RESULTS_DIR   # results/ or results/combined/ (see dataset.py)
 
 TIERS = [1500, 2300]
 
@@ -258,7 +256,7 @@ def summarize_kidney(results):
     return summary
 
 if __name__ == "__main__":
-    RESULTS_DIR.mkdir(exist_ok=True)
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     results = run_evaluation(make_profiles())
     results.to_csv(RESULTS_DIR / "evaluation_results.csv")
     summary = summarize(results)

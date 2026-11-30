@@ -1,21 +1,18 @@
 import pandas as pd
-from pathlib import Path
+import dataset
 
-here = Path(__file__).resolve()
-PROJECT_ROOT = here.parent.parent
-DATA_PROCESSED = PROJECT_ROOT / "data" / "processed"
-DATA_RAW = PROJECT_ROOT / "data" / "raw"
-
-selected_table = pd.read_csv(DATA_PROCESSED / "nutrients_selected.csv", index_col="fdc_id")
+selected_table = dataset.load_selected()
 SODIUM_COLUMN = "Sodium, Na"
 
 def sodium_cap_per_100g(daily_limit, beta=1/3, grams=100):
     """Returns the most sodium per 100 g a food can have so a `grams` portion stays under the per-meal cap"""
     return daily_limit * beta * 100 / grams
 
-def load_serving_grams(path=DATA_RAW / "food_portion.csv"):
-    """Returns each food's typical serving in grams: the gram weight of its first listed portion"""
-    portions = pd.read_csv(path, usecols=["fdc_id", "seq_num", "gram_weight"])
+def load_serving_grams(paths=None):
+    """Returns each food's typical serving in grams: the gram weight of its first listed portion.
+    paths: food_portion.csv files to read; None uses the current dataset's (see dataset.py)"""
+    paths = dataset.portion_files() if paths is None else paths
+    portions = pd.concat(pd.read_csv(p, usecols=["fdc_id", "seq_num", "gram_weight"]) for p in paths)
     portions = portions[portions["gram_weight"] > 0]
     first = portions.sort_values(["fdc_id", "seq_num"]).drop_duplicates("fdc_id")
     return first.set_index("fdc_id")["gram_weight"]
@@ -27,8 +24,7 @@ def portion_grams(index, grams):
         return grams.reindex(index).fillna(100)
     return grams
 
-PHOSPHORUS_ID = 1091   # "Phosphorus, P" (mg) in data/raw/nutrient.csv
-PHOSPHORUS_COLUMN = "Phosphorus, P"
+PHOSPHORUS_COLUMN = dataset.PHOSPHORUS_COLUMN
 
 # Per-meal caps for CKD stages 3-4, not on dialysis (National Kidney Foundation,
 # "Creating a Kidney-Friendly Plate"). Sodium in mg, potassium mg, phosphorus mg, protein g.
@@ -39,12 +35,10 @@ KIDNEY_CAPS = {
     "Protein": 15,
 }
 
-def load_phosphorus(path=DATA_RAW / "food_nutrient.csv"):
+def load_phosphorus():
     """Returns phosphorus (mg per 100 g) for every food in selected_table; NaN where USDA has no value.
     Kept out of the clustering: it is only used by the kidney filter"""
-    rows = pd.read_csv(path, usecols=["fdc_id", "nutrient_id", "amount"])
-    phosphorus = rows[rows["nutrient_id"] == PHOSPHORUS_ID].set_index("fdc_id")["amount"]
-    return phosphorus.reindex(selected_table.index).rename(PHOSPHORUS_COLUMN)
+    return dataset.load_phosphorus(selected_table.index)
 
 kidney_table = selected_table[[SODIUM_COLUMN, "Potassium, K", "Protein"]].join(load_phosphorus())
 
