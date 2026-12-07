@@ -51,7 +51,26 @@ def test_recommend_endpoint_uses_defaults_and_parameters(base_url):
     assert status == 200 and len(data["foods"]) == 10 and data["profile"]["limit"] == 2300
 
 
-@pytest.mark.parametrize("query", ["goal=nope", "limit=999", "top_n=7", "top_n=abc", "limit="])
+def test_recommend_endpoint_takes_targets_and_portion(base_url):
+    status, _, body = get(base_url + "/api/recommend?targets=protein:80,fiber:70&portion=serving&top_n=10")
+    data = json.loads(body)
+    assert status == 200 and len(data["foods"]) == 10
+    assert data["profile"]["portion"] == "serving" and data["profile"]["label"] == "Custom targets"
+    status, _, body = get(base_url + "/api/recommend?goal=low_carb&portion=custom&grams=250")
+    assert status == 200 and json.loads(body)["foods"][0]["portion"] == "250 g"
+
+
+def test_recommend_endpoint_takes_kidney_limits(base_url):
+    status, _, body = get(base_url + "/api/recommend?goal=low_carb&kidney=potassium:450,protein:15")
+    data = json.loads(body)
+    assert status == 200 and {k["id"] for k in data["profile"]["kidney"]} == {"potassium", "protein"}
+    assert all(not f["reasons"] for f in data["foods"])
+
+
+@pytest.mark.parametrize("query", ["variety=extreme", "kidney=protein", "kidney=protein:abc", "kidney=salt:10", "kidney=protein:1",
+                                   "goal=nope", "limit=999", "top_n=7", "top_n=abc", "limit=",
+                                   "targets=protein", "targets=protein:abc", "targets=salt:50",
+                                   "portion=cup", "portion=custom&grams=5", "grams=abc"])
 def test_bad_parameters_give_400_with_a_message(base_url, query):
     status, _, body = get(base_url + "/api/recommend?" + query)
     assert status == 400 and "error" in json.loads(body)
