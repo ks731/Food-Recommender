@@ -42,6 +42,31 @@ def load_phosphorus():
 
 kidney_table = selected_table[[SODIUM_COLUMN, "Potassium, K", "Protein"]].join(load_phosphorus())
 
+CARB_COLUMN = "Carbohydrate, by difference"
+SUGAR_COLUMN = dataset.SUGAR_COLUMN
+
+# Per-meal caps for diabetes. Carbs: lower end of the 45-60 g per meal carb-counting guideline.
+# Sugar: Dietary Guidelines 2025-2030, at most 10 g added sugar per meal. USDA data has no
+# added sugar, so total sugars stand in (stricter: natural sugar in fruit and milk counts too)
+DIABETES_CAPS = {CARB_COLUMN: 45, SUGAR_COLUMN: 10}
+
+def load_sugar():
+    """Returns total sugars for every food in selected_table; missing sugar is 0 when the food has 0 g carbs"""
+    sugar = dataset.load_sugar(selected_table.index)
+    carbs = selected_table[CARB_COLUMN]
+    return sugar.mask(sugar.isna() & (carbs == 0), 0)
+
+diabetes_table = selected_table[[CARB_COLUMN]].join(load_sugar())
+
+def filter_by_diabetes(df, caps=DIABETES_CAPS, grams=100):
+    """Keeps foods in df whose carbs and sugar in a `grams` portion are at most their caps.
+    A food with no sugar value is dropped, since it can't be shown to be safe"""
+    g = portion_grams(df.index, grams)
+    values = diabetes_table.loc[df.index, list(caps)]
+    portion = values.mul(g / 100, axis=0)
+    mask = portion.le(pd.Series(caps)).all(axis=1)
+    return df[mask]
+
 def filter_by_kidney(df, caps=KIDNEY_CAPS, grams=100):
     """Keeps foods in df whose amount of every capped nutrient in a `grams` portion is at most its cap.
     A food with no value for a capped nutrient is dropped, since it can't be shown to be safe"""
