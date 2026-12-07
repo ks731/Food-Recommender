@@ -58,6 +58,15 @@ def load_sugar():
 
 diabetes_table = selected_table[[CARB_COLUMN]].join(load_sugar())
 
+def filter_by_diabetes(df, caps=DIABETES_CAPS, grams=100):
+    """Keeps foods in df whose carbs and sugar in a `grams` portion are at most their caps.
+    A food with no sugar value is dropped, since it can't be shown to be safe"""
+    g = portion_grams(df.index, grams)
+    values = diabetes_table.loc[df.index, list(caps)]
+    portion = values.mul(g / 100, axis=0)
+    mask = portion.le(pd.Series(caps)).all(axis=1)
+    return df[mask]
+
 def filter_by_kidney(df, caps=KIDNEY_CAPS, grams=100):
     """Keeps foods in df whose amount of every capped nutrient in a `grams` portion is at most its cap.
     A food with no value for a capped nutrient is dropped, since it can't be shown to be safe"""
