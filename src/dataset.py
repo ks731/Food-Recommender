@@ -37,6 +37,9 @@ else:
 
 PHOSPHORUS_COLUMN = "Phosphorus, P"
 PHOSPHORUS_ID = 1091   # "Phosphorus, P" (mg) in data/raw/nutrient.csv
+SUGAR_COLUMN = "Sugars, Total"
+SUGAR_ID = 2000        # "Sugars, Total" (g) in data/raw/food_nutrient.csv (SR Legacy)
+SUGAR_ID_FNDDS = 269   # the same nutrient in FNDDS's food_nutrient.csv (older nutrient numbers)
 
 
 def load_selected():
@@ -70,6 +73,18 @@ def load_phosphorus(index):
     rows = pd.read_csv(DATA_RAW / "food_nutrient.csv", usecols=["fdc_id", "nutrient_id", "amount"])
     phosphorus = rows[rows["nutrient_id"] == PHOSPHORUS_ID].set_index("fdc_id")["amount"]
     return phosphorus.reindex(index).rename(PHOSPHORUS_COLUMN)
+
+
+def load_sugar(index):
+    """Returns total sugars (g per 100 g) for these foods; NaN where USDA has no value.
+    Reads the raw files, since the processed tables fill missing sugar"""
+    rows = pd.read_csv(DATA_RAW / "food_nutrient.csv", usecols=["fdc_id", "nutrient_id", "amount"])
+    sugar = rows[rows["nutrient_id"] == SUGAR_ID].set_index("fdc_id")["amount"]
+    if COMBINED:
+        fndds = pd.read_csv(DATA_FNDDS / "food_nutrient.csv", usecols=["fdc_id", "nutrient_id", "amount"])
+        fndds_sugar = fndds[fndds["nutrient_id"] == SUGAR_ID_FNDDS].set_index("fdc_id")["amount"]
+        sugar = pd.concat([sugar, fndds_sugar])
+    return sugar.reindex(index).rename(SUGAR_COLUMN)
 
 
 def portion_files():
