@@ -49,6 +49,13 @@ def add_kidney(profile, nutrients=None):
     chosen = list(KIDNEY_CAPS) if nutrients is None else nutrients
     return dict(profile, condition="ckd", kidney_caps={n: KIDNEY_CAPS[n] for n in chosen})
 
+def add_diabetes(profile, nutrients=None):
+    """Returns a copy of profile with the diabetes caps (carbs, sugar per meal) turned on.
+    nutrients: which caps to use; None uses all of them"""
+    from constraints import DIABETES_CAPS
+    chosen = list(DIABETES_CAPS) if nutrients is None else nutrients
+    return dict(profile, diabetes_caps={n: DIABETES_CAPS[n] for n in chosen})
+
 PRESETS = {
     "high_protein": {"Protein": 0.80, "Carbohydrate, by difference": 0.10},
     "low_carb": {"Carbohydrate, by difference": 0.10},
