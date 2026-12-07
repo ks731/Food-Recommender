@@ -6,183 +6,290 @@
 <title>DASH Food Recommender</title>
 <style>
   :root {
-    color-scheme: dark;
-    --bg: #111412;
-    --panel: #181c19;
-    --line: #2b312d;
-    --text: #e8ece8;
-    --muted: #9ba49e;
-    --green: #79c09f;
-    --green-bg: #1f2e27;
-    --salmon: #e08070;
-    --blocked-bg: #36201d;
-    --sans: "Space Grotesk", "Archivo", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
-    --mono: "JetBrains Mono", "IBM Plex Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --bg: #f6f6f3;
+    --card: #ffffff;
+    --line: #e4e3dd;
+    --text: #1d1f1c;
+    --muted: #63665f;
+    --accent: #2f7a5a;
+    --accent-soft: #e5f1eb;
+    --warn: #b8432f;
+    --warn-soft: #fbece8;
+    --track: #e9e8e2;
+    --radius: 14px;
+    --sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121412; --card: #1a1d1a; --line: #2c302c; --text: #ebede9; --muted: #a2a79f;
+      --accent: #6cc39b; --accent-soft: #1f3129; --warn: #ee8b78; --warn-soft: #3a211c; --track: #2c302c;
+    }
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; padding: 28px; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.35; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
   h1, h2, h3, p { margin: 0; }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  button:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
-  .mono { font-family: var(--mono); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .muted { color: var(--muted); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 40px 32px 56px; }
 
   /* header */
-  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap; }
-  h1 { font-size: clamp(30px, 4.4vw, 46px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
-  .sub { margin-top: 6px; color: var(--muted); font-size: 15px; }
-  .source { text-align: right; font-family: var(--mono); font-size: 13px; color: var(--muted); line-height: 1.5; padding-top: 6px; }
-  .rule { height: 8px; background: var(--text); margin: 18px 0 24px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; }
+  h1 { font-size: 32px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
+  .tagline { margin-top: 8px; color: var(--muted); font-size: 17px; }
+  .source { color: var(--muted); font-size: 14px; text-align: right; }
 
-  /* layout */
-  .layout { display: grid; grid-template-columns: 345px minmax(0, 1fr); gap: 20px; align-items: start; }
-  .panel { border: 2px solid var(--text); background: var(--bg); }
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 
-  /* profile panel */
-  .profile { padding: 22px 20px 20px; }
-  .profile h2 { font-size: 24px; font-weight: 800; }
-  .profile .underline { height: 4px; background: var(--text); margin: 10px 0 0; }
-  .label { font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); margin: 18px 0 10px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .goal { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: #0c0e0d; font-size: 15px; font-weight: 600; }
-  .goal[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: var(--bg); }
-  .plans { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-  .plan { border: 0; background: var(--bg); padding: 9px 6px; text-align: center; line-height: 1.2; }
-  .plan b { display: block; font-size: 15px; }
-  .plan span { font-size: 12px; opacity: 0.8; }
-  .plan[aria-pressed="true"] { background: var(--text); color: var(--bg); }
-  .cap-note, .vec-note { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 10px; }
-  .target-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-  .target-row:last-of-type { border-bottom: 0; }
-  .target-row .w { color: var(--green); font-weight: 700; }
-  .target-row .w1 { color: var(--muted); font-size: 12px; }
-  .target-row .val { font-family: var(--mono); font-size: 13px; text-align: right; }
-  .vec-end { height: 4px; background: var(--text); margin: 2px 0 0; }
-  .go { width: 100%; margin-top: 20px; padding: 13px; border: 0; border-radius: 8px; background: var(--green); color: var(--bg); font-size: 16px; font-weight: 800; }
-  .go:disabled { opacity: 0.6; cursor: progress; }
-  .stale { margin-top: 8px; font-size: 13px; color: var(--salmon); }
+  /* settings */
+  .settings { padding: 28px; }
+  .settings.pinned { position: sticky; top: 24px; }
+  .section + .section { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--line); }
+  .section h2 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .hint { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .preset { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 7px 14px; font-size: 14px; }
+  .preset[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--card); }
 
-  /* pipeline step cards */
-  .steps { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
-  .step { padding: 14px 18px 16px; border-left: 1px solid var(--line); min-width: 0; }
-  .step:first-child { border-left: 0; }
-  .step .k { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
-  .step .v { font-size: 24px; font-weight: 800; margin: 4px 0 2px; }
-  .step .v.removed { color: var(--salmon); }
-  .step .c { font-size: 13px; color: var(--muted); }
+  .target { padding: 14px 0; border-top: 1px solid var(--line); }
+  .target:first-child { border-top: 0; padding-top: 0; }
+  .target-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+  .target-name { font-weight: 650; }
+  .target-value { font-size: 14px; color: var(--muted); text-align: right; }
+  .target-value b { color: var(--text); font-weight: 650; }
+  .target-row { display: flex; align-items: center; gap: 12px; }
+  .target-row input[type=range] { flex: 1; accent-color: var(--accent); height: 24px; }
+  .remove { border: 0; background: transparent; color: var(--muted); font-size: 20px; line-height: 1; padding: 2px 6px; border-radius: 6px; }
+  .remove:hover { background: var(--track); }
+  .scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 2px 36px 0 0; }
+  .add { width: 100%; margin-top: 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 10px; background: transparent; }
+
+  .segmented { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--line); border-radius: 10px; padding: 4px; gap: 4px; }
+  .segmented button { border: 0; background: transparent; border-radius: 7px; padding: 9px 8px; line-height: 1.25; font-size: 14px; }
+  .segmented button b { display: block; font-size: 15px; }
+  .segmented button span { font-size: 12px; color: var(--muted); }
+  .segmented button[aria-pressed="true"] { background: var(--text); color: var(--card); }
+  .segmented button[aria-pressed="true"] span { color: inherit; opacity: 0.8; }
+  .note { margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .field-error { margin-top: 8px; color: var(--warn); font-size: 14px; }
+  .grams input[aria-invalid="true"], .limit input[aria-invalid="true"] { border-color: var(--warn); }
+
+  /* kidney */
+  .switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; cursor: pointer; }
+  .switch-text b { display: block; font-size: 17px; }
+  .switch-text span { color: var(--muted); font-size: 14px; }
+  .switch input { appearance: none; -webkit-appearance: none; flex: none; width: 46px; height: 26px; border-radius: 999px;
+    background: var(--track); position: relative; cursor: pointer; transition: background 0.15s; margin: 0; }
+  .switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+    background: #ffffff; box-shadow: 0 1px 2px rgba(0,0,0,0.3); transition: transform 0.15s; }
+  .switch input:checked { background: var(--accent); }
+  .switch input:checked::after { transform: translateX(20px); }
+  .limits { margin-top: 18px; display: grid; gap: 10px; }
+  .limit { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; }
+  .limit label { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+  .limit input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .limit .amount { display: flex; align-items: center; gap: 8px; justify-self: end; }
+  .limit input[type=number] { width: 84px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: right; }
+  .limit input[type=number]:disabled { opacity: 0.45; }
+  .limit .unit { color: var(--muted); font-size: 14px; width: 74px; }
+  .warning { margin-bottom: 20px; padding: 14px 18px; border-radius: 12px; background: var(--warn-soft); font-size: 15px; }
+  .warning b { color: var(--warn); }
+  .kidney-bars { display: grid; gap: 10px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  .kidney-bars .meter-top { font-size: 12px; margin-bottom: 4px; }
+  .kidney-bars .meter-top b { font-size: 13px; }
+  .kidney-bars .bar { height: 6px; }
+  .grams { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .grams input { width: 110px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 
   /* results */
-  .results { margin-top: 18px; }
-  .results-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; background: var(--panel); border-bottom: 4px solid var(--text); }
-  .results-head h2 { font-size: 26px; font-weight: 800; }
-  .toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 3px; background: var(--bg); }
-  .toggle button { border: 0; background: transparent; padding: 5px 12px; border-radius: 4px; font-family: var(--mono); font-size: 14px; }
-  .toggle button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
-  ol.foods { list-style: none; margin: 0; padding: 0; background: var(--panel); }
-  .food { display: grid; grid-template-columns: 38px minmax(0, 1fr) 190px 190px; gap: 16px; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--line); }
-  .food:last-child { border-bottom: 0; }
-  .rank { font-size: 22px; font-weight: 800; color: var(--muted); }
-  .name { font-size: 17px; font-weight: 700; line-height: 1.25; }
-  .meta { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
-  .nutrients { display: flex; flex-wrap: wrap; gap: 6px; }
-  .nutrient { font-family: var(--mono); font-size: 12px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: nowrap; }
-  .nutrient.on { border-color: var(--green); background: var(--green-bg); }
-  .meter .row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-  .meter .row b { color: var(--text); font-family: var(--mono); font-size: 14px; }
-  .bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-  .fill { height: 100%; background: var(--green); border-radius: 4px; }
-  .pill { display: inline-block; margin-top: 6px; width: 100%; text-align: center; border: 1px solid var(--salmon); color: var(--salmon); border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 6px; }
-  .empty { padding: 28px 20px; color: var(--muted); background: var(--panel); }
+  .error { margin-bottom: 20px; padding: 16px 20px; border-radius: 12px; background: var(--warn-soft); color: var(--text); }
+  .error b { color: var(--warn); }
+  .summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .summary h2 { font-size: 22px; font-weight: 700; }
+  .summary p { color: var(--muted); font-size: 15px; margin-top: 4px; }
+  .safe-badge { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 650; }
+  .controls { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-end; }
+  .control { display: grid; gap: 4px; }
+  .control-label { font-size: 12px; color: var(--muted); padding-left: 4px; }
+  .count { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 4px; background: var(--card); }
+  .count button { border: 0; background: transparent; padding: 6px 14px; border-radius: 7px; font-size: 14px; }
+  .count button[aria-pressed="true"] { background: var(--text); color: var(--card); }
 
-  /* blocked panel */
-  .blocked { margin-top: 20px; border-color: var(--salmon); }
-  .blocked-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 20px; background: var(--panel); border-bottom: 2px solid var(--salmon); }
-  .blocked-head h2 { font-size: 26px; font-weight: 800; color: var(--salmon); }
-  .blocked-head .count { font-family: var(--mono); font-size: 13px; color: var(--muted); }
-  .blocked-desc { padding: 14px 20px 16px; padding-right: max(20px, 30%); background: var(--panel); color: var(--muted); font-size: 15px; }
-  .blocked .food { background: var(--blocked-bg); border-bottom-color: #4a2a25; }
-  .blocked .name { text-decoration: line-through; text-decoration-color: var(--salmon); text-decoration-thickness: 2px; }
-  .blocked .nutrient { background: #1a0f0d; }
-  .blocked .fill { background: var(--salmon); }
+  .stats { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; margin-bottom: 24px; }
+  .stat { padding: 18px 20px; }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .stat .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .stat .v.warn { color: var(--warn); }
 
-  .error { margin-bottom: 18px; padding: 12px 16px; border: 2px solid var(--salmon); border-radius: 8px; background: var(--blocked-bg); color: var(--text); }
-  .error b { color: var(--salmon); }
-  .foot { margin-top: 28px; color: var(--muted); font-size: 12px; }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  @media (prefers-reduced-motion: no-preference) { .fill { transition: width 0.35s ease; } }
+  ol.foods { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .food { display: grid; grid-template-columns: 36px minmax(0, 1fr) 200px; gap: 20px; padding: 22px 24px; }
+  .rank { font-size: 20px; font-weight: 700; color: var(--muted); padding-top: 1px; }
+  .name { font-size: 17px; font-weight: 650; line-height: 1.35; }
+  .where { color: var(--muted); font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chip { font-size: 13px; padding: 4px 10px; border-radius: 999px; background: var(--track); white-space: nowrap; }
+  .chip.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .side { display: grid; gap: 16px; align-content: start; }
+  .meter-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .meter-top b { color: var(--text); font-size: 15px; font-weight: 650; }
+  .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+  .fill { height: 100%; border-radius: 4px; background: var(--accent); }
+  .fill.limit { background: #8a9a92; }
+  .over .fill.limit { background: var(--warn); }
+  .over-tag { margin-top: 6px; font-size: 12px; font-weight: 650; color: var(--warn); }
+  .empty { padding: 32px 24px; color: var(--muted); }
 
-  @media (max-width: 980px) {
-    body { padding: 18px; }
+  .drinks { margin-top: 32px; padding: 22px 24px 24px; }
+  .drinks h3 { font-size: 17px; font-weight: 700; }
+  .drinks > p { color: var(--muted); font-size: 14px; margin: 4px 0 16px; }
+  .drink-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .drink { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 20px; align-items: center;
+           padding: 12px 0; border-top: 1px solid var(--line); }
+  .drink:first-child { border-top: 0; padding-top: 0; }
+  .drink .name { font-size: 15px; }
+  .drink .where { margin-top: 2px; }
+  .drink .num { font-size: 13px; color: var(--muted); text-align: right; white-space: nowrap; }
+  .drink .num b { display: block; color: var(--text); font-size: 15px; font-weight: 650; }
+  .drinks + .drinks { margin-top: 16px; }
+  .prep { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+          font-weight: 600; background: var(--track); color: var(--text); white-space: nowrap; }
+  details.blocked { margin-top: 32px; }
+  details.blocked summary { cursor: pointer; padding: 18px 24px; font-weight: 650; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  details.blocked summary::-webkit-details-marker { display: none; }
+  details.blocked summary .muted { font-weight: 400; font-size: 14px; }
+  details.blocked[open] summary { border-bottom: 1px solid var(--line); }
+  .blocked-body { padding: 20px 24px 24px; }
+  .blocked-body p { color: var(--muted); font-size: 15px; margin-bottom: 18px; }
+  .blocked-body .food { background: var(--warn-soft); border-color: transparent; }
+
+  .foot { margin-top: 40px; color: var(--muted); font-size: 13px; max-width: 760px; }
+  @media (prefers-reduced-motion: no-preference) { .fill { transition: width 0.3s ease; } ol.foods { transition: opacity 0.15s; } }
+  ol.foods[aria-busy="true"] { opacity: 0.55; }
+
+  @media (max-width: 960px) {
+    .wrap { padding: 24px 16px 40px; }
     .layout { grid-template-columns: minmax(0, 1fr); }
-    .steps { grid-template-columns: repeat(2, 1fr); }
-    .step:nth-child(3) { border-left: 0; }
-    .step:nth-child(n+3) { border-top: 1px solid var(--line); }
-    .food { grid-template-columns: 30px minmax(0, 1fr); row-gap: 12px; }
-    .food .meter { grid-column: 2; }
+    .stats { gap: 10px; grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+    .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    .stat { padding: 12px 14px; }
+    .stat .k { font-size: 12px; line-height: 1.35; }
+    .stat .v { font-size: 18px; }
+    .food { grid-template-columns: 28px minmax(0, 1fr); }
+    .side { grid-column: 2; }
     .source { text-align: left; }
   }
 </style>
 </head>
 <body>
-<header class="top">
-  <div>
-    <h1>DASH Food Recommender</h1>
-    <p class="sub">Food recommendations by nutrient profile, with a hard sodium limit for hypertension.</p>
-  </div>
-  <div class="source"><div id="src">USDA SR Legacy</div><div id="counts">&nbsp;</div></div>
-</header>
-<div class="rule" role="presentation"></div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>DASH Food Recommender</h1>
+      <p class="tagline">Foods that fit your nutrition goals, and always stay within your sodium limit.</p>
+    </div>
+    <p class="source" id="source">&nbsp;</p>
+  </header>
 
-<div class="layout">
-  <aside class="panel profile" aria-label="Your profile">
-    <h2>Your Profile</h2>
-    <div class="underline" role="presentation"></div>
+  <div class="layout">
+    <aside class="card settings" aria-label="Your settings">
+      <section class="section">
+        <h2>What are you looking for?</h2>
+        <p class="hint">Start from a goal, then fine-tune with the sliders.</p>
+        <div class="presets" id="presets" role="group" aria-label="Quick goals"></div>
+        <div id="targets"></div>
+        <select class="add" id="add" aria-label="Add a nutrient target"></select>
+      </section>
 
-    <div class="label" id="goal-label">Nutrition goal</div>
-    <div class="chips" id="goals" role="group" aria-labelledby="goal-label"></div>
+      <section class="section">
+        <h2>Daily sodium limit</h2>
+        <p class="hint">From the DASH eating plan for blood pressure.</p>
+        <div class="segmented" id="plans" role="group" aria-label="Daily sodium limit"></div>
+        <p class="note" id="cap-note"></p>
+      </section>
 
-    <div class="label" id="plan-label">DASH sodium plan</div>
-    <div class="plans" id="plans" role="group" aria-labelledby="plan-label"></div>
-    <p class="cap-note" id="cap-note"></p>
+      <section class="section">
+        <label class="switch" for="kidney-on">
+          <span class="switch-text"><b>Kidney-friendly limits</b><span>For chronic kidney disease, stages 3&ndash;4</span></span>
+          <input type="checkbox" id="kidney-on" role="switch">
+        </label>
+        <div id="kidney-box" hidden>
+          <div class="limits" id="limits"></div>
+          <p class="field-error" id="kidney-error" hidden></p>
+          <p class="note">Defaults are the National Kidney Foundation's per-meal amounts for CKD stages 3&ndash;4
+            (not on dialysis). Use the limits your care team gives you. NKF's sodium amount, 500 mg per meal,
+            matches the 1,500 mg plan above.</p>
+        </div>
+      </section>
 
-    <div class="label">Target vector</div>
-    <div id="targets"></div>
-    <div class="vec-end" role="presentation"></div>
-    <p class="vec-note">Targeted nutrients count 3&times; when finding the nearest cluster. All other nutrients target the dataset median at 1&times; weight.</p>
+      <section class="section">
+        <h2>Portion size</h2>
+        <p class="hint">Sodium is checked on the amount you actually eat.</p>
+        <div class="segmented" id="portions" role="group" aria-label="Portion size"></div>
+        <div class="grams" id="grams-box" hidden>
+          <input type="number" id="grams" min="10" max="1000" step="10" value="200" aria-label="Grams per food">
+          <span class="muted">grams per food</span>
+        </div>
+        <p class="field-error" id="grams-error" hidden></p>
+        <p class="note" id="portion-note"></p>
+      </section>
+    </aside>
 
-    <button class="go" id="go" type="button">Get recommendations</button>
-    <p class="stale" id="stale" hidden>Profile changed. Press the button to update the list.</p>
-  </aside>
+    <main>
+      <div class="error" id="error" role="alert" hidden></div>
 
-  <main>
-    <div id="error" class="error" role="alert" hidden></div>
-    <div class="steps" id="steps" aria-live="polite"></div>
-
-    <section class="panel results" aria-labelledby="results-title">
-      <div class="results-head">
-        <h2 id="results-title">Recommended foods</h2>
-        <div class="toggle" id="topn" role="group" aria-label="Number of foods"></div>
+      <div class="summary">
+        <div>
+          <h2 id="summary-title">Recommended foods</h2>
+          <p id="summary-text">&nbsp;</p>
+        </div>
+        <div class="controls">
+          <div class="control"><span class="control-label">Variety</span>
+            <div class="count" id="variety" role="group" aria-label="Variety"></div></div>
+          <div class="control"><span class="control-label">Show</span>
+            <div class="count" id="topn" role="group" aria-label="Number of foods"></div></div>
+        </div>
       </div>
+
+      <div class="warning" id="warning" role="status" hidden></div>
+      <div class="stats" id="stats" aria-live="polite"></div>
       <ol class="foods" id="foods"></ol>
-    </section>
 
-    <section class="panel blocked" id="blocked" aria-labelledby="blocked-title" hidden>
-      <div class="blocked-head">
-        <h2 id="blocked-title">Blocked by the sodium filter</h2>
-        <span class="count" id="blocked-count"></span>
-      </div>
-      <p class="blocked-desc" id="blocked-desc"></p>
-      <ol class="foods" id="blocked-foods"></ol>
-    </section>
-  </main>
+      <section class="card drinks" id="drinks" aria-labelledby="drinks-title" hidden>
+        <h3 id="drinks-title">Drinks on the side</h3>
+        <p>Alcoholic drinks are listed separately because they aren't food, and DASH advises drinking in moderation.
+          These fit your goal and stay within your limits.</p>
+        <ol class="drink-list" id="drink-list"></ol>
+      </section>
+
+      <section class="card drinks" id="baby" aria-labelledby="baby-title" hidden>
+        <h3 id="baby-title">Baby foods, as an option</h3>
+        <p>Soft, often low-sodium foods made for children. Listed separately, but some adults (for example with
+          chewing or swallowing problems) may find them useful. These fit your goal and stay within your limits.</p>
+        <ol class="drink-list" id="baby-list"></ol>
+      </section>
+
+      <details class="card blocked" id="blocked" hidden>
+        <summary><span id="blocked-title">Close matches we left out</span><span class="muted" id="blocked-count"></span></summary>
+        <div class="blocked-body">
+          <p id="blocked-desc"></p>
+          <ol class="foods" id="blocked-foods"></ol>
+        </div>
+      </details>
+    </main>
+  </div>
+
+  <p class="foot">Nutrient values from USDA FoodData Central. Each food may use up to one third of the daily sodium limit,
+    a modeling assumption since DASH only gives daily limits. For information only, not medical advice.</p>
 </div>
-<p class="foot">Per-100 g values from USDA SR Legacy. The sodium cap is a modeling assumption: DASH gives daily limits only, so each food may use one third of the day's limit. Not medical advice.</p>
 
 <script>
 (function () {
   "use strict";
-  var state = { meta: null, goal: null, limit: null, topN: null, shown: null, request: 0 };
+  var state = { meta: null, targets: {}, preset: null, limit: null, portion: "100g", grams: 200, topN: null,
+                kidneyOn: false, kidney: {}, variety: "medium", request: 0, timer: null };
   var $ = function (id) { return document.getElementById(id); };
 
   function el(tag, props, children) {
@@ -192,173 +299,363 @@
       else if (key === "text") node.textContent = props[key];
       else node.setAttribute(key, props[key]);
     });
-    (children || []).forEach(function (child) { if (child) node.appendChild(child); });
+    (children || []).forEach(function (c) { if (c) node.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
     return node;
   }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function num(n) { return Number(n).toLocaleString("en-US"); }
-  function ordinal(n) {
-    var mod100 = n % 100, mod10 = n % 10;
-    if (mod100 >= 11 && mod100 <= 13) return n + "th";
-    return n + (mod10 === 1 ? "st" : mod10 === 2 ? "nd" : mod10 === 3 ? "rd" : "th");
-  }
   function amount(value, unit) {
-    if (unit === "kcal") return Math.round(value) + "kcal";
+    if (unit === "kcal") return num(Math.round(value)) + " kcal";
     if (unit === "mg") return num(Math.round(value)) + " mg";
-    var text = (Math.round(value * 10) / 10).toFixed(1).replace(/\.0$/, "");
-    return text + " " + unit;
+    var rounded = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+    return rounded + " " + unit;
   }
-  function currentGoal() { return state.meta.goals.filter(function (g) { return g.id === state.goal; })[0]; }
-  function capFor(limit) { return limit * state.meta.beta; }
+  function level(pct) {
+    if (pct <= 20) return "Low";
+    if (pct <= 40) return "Below average";
+    if (pct < 60) return "Average";
+    if (pct < 80) return "Above average";
+    return "High";
+  }
+  function option(id) { return state.meta.nutrient_options.filter(function (o) { return o.id === id; })[0]; }
+  function cap() { return state.limit * state.meta.beta; }
+  function portionWord() {
+    return state.portion === "serving" ? "serving" : state.portion === "custom" ? state.grams + " g" : "100 g";
+  }
 
-  /* ---- profile panel (updates instantly, no request needed) ---- */
-  function renderGoals() {
-    var box = $("goals"); clear(box);
+  /* ---------- settings ---------- */
+  function renderPresets() {
+    var box = $("presets"); clear(box);
     state.meta.goals.forEach(function (goal) {
-      var button = el("button", { "class": "goal", type: "button", text: goal.label, "aria-pressed": String(goal.id === state.goal) });
-      button.addEventListener("click", function () { state.goal = goal.id; renderProfile(); });
-      box.appendChild(button);
-    });
-  }
-  function renderPlans() {
-    var box = $("plans"); clear(box);
-    state.meta.plans.forEach(function (plan) {
-      var button = el("button", { "class": "plan", type: "button", "aria-pressed": String(plan.limit === state.limit) },
-        [el("b", { text: num(plan.limit) + " mg/day" }), el("span", { text: plan.name })]);
-      button.addEventListener("click", function () { state.limit = plan.limit; renderProfile(); });
-      box.appendChild(button);
+      var b = el("button", { "class": "preset", type: "button", text: goal.label, "aria-pressed": String(goal.id === state.preset) });
+      b.addEventListener("click", function () {
+        state.preset = goal.id;
+        state.targets = Object.assign({}, goal.sliders);
+        renderSettings(); schedule(0);
+      });
+      box.appendChild(b);
     });
   }
   function renderTargets() {
-    var goal = currentGoal(), box = $("targets"); clear(box);
-    goal.targets.forEach(function (t) {
-      box.appendChild(el("div", { "class": "target-row" }, [
-        el("span", {}, [document.createTextNode(t.label + " "), el("span", { "class": "w", text: t.weight + "\u00d7" })]),
-        el("span", { "class": "val", text: amount(t.value, t.unit) + " \u00b7 " + ordinal(t.pct) + " pct" })
+    var box = $("targets"); clear(box);
+    Object.keys(state.targets).forEach(function (id) {
+      var o = option(id), pct = state.targets[id];
+      var value = el("span", { "class": "target-value" });
+      function setValue(p) {
+        clear(value);
+        value.appendChild(el("b", { text: level(p) }));
+        value.appendChild(document.createTextNode(" · foods with ~" + amount(o.values[String(p)], o.unit) + " per 100 g"));
+      }
+      setValue(pct);
+      var slider = el("input", { type: "range", min: "5", max: "95", step: "5", value: String(pct), "aria-label": o.label + " target" });
+      slider.addEventListener("input", function () {
+        var p = Number(slider.value);
+        state.targets[id] = p; state.preset = null;
+        setValue(p); renderPresets(); schedule(250);
+      });
+      var only = Object.keys(state.targets).length === 1;
+      var remove = el("button", { "class": "remove", type: "button", text: "×", "aria-label": "Remove " + o.label,
+                                  title: only ? "Keep at least one nutrient" : "Remove" });
+      if (only) remove.style.visibility = "hidden";
+      remove.addEventListener("click", function () {
+        if (Object.keys(state.targets).length === 1) return;
+        delete state.targets[id]; state.preset = null;
+        renderSettings(); schedule(0);
+      });
+      box.appendChild(el("div", { "class": "target" }, [
+        el("div", { "class": "target-head" }, [el("span", { "class": "target-name", text: o.label }), value]),
+        el("div", { "class": "target-row" }, [slider, remove]),
+        el("div", { "class": "scale" }, [el("span", { text: "Less" }), el("span", { text: "More" })])
       ]));
     });
-    box.appendChild(el("div", { "class": "target-row" }, [
-      el("span", {}, [document.createTextNode("Other " + goal.other_nutrients + " nutrients "), el("span", { "class": "w1", text: "1\u00d7" })]),
-      el("span", { "class": "val", text: "median" })
-    ]));
   }
-  function renderProfile() {
-    renderGoals(); renderPlans(); renderTargets();
-    $("cap-note").textContent = "Per-meal cap = \u2153 of the daily limit = " + num(Math.round(capFor(state.limit))) +
-      " mg sodium per 100 g. Foods over the cap are removed before ranking.";
-    var stale = state.shown && (state.shown.goal !== state.goal || state.shown.limit !== state.limit);
-    $("stale").hidden = !stale;
+  function renderAdd() {
+    var select = $("add"); clear(select);
+    var full = Object.keys(state.targets).length >= state.meta.max_targets;
+    select.appendChild(el("option", { value: "", text: full ? "Up to " + state.meta.max_targets + " nutrients" : "+ Add a nutrient" }));
+    state.meta.nutrient_options.forEach(function (o) {
+      if (!(o.id in state.targets)) select.appendChild(el("option", { value: o.id, text: o.label }));
+    });
+    select.disabled = full;
+  }
+  function renderPlans() {
+    var box = $("plans"); clear(box);
+    state.meta.plans.slice().reverse().forEach(function (plan) {
+      var b = el("button", { type: "button", "aria-pressed": String(plan.limit === state.limit) },
+        [el("b", { text: num(plan.limit) + " mg" }), el("span", { text: plan.name })]);
+      b.addEventListener("click", function () { state.limit = plan.limit; renderSettings(); schedule(0); });
+      box.appendChild(b);
+    });
+    $("cap-note").textContent = "Each food must stay under " + num(Math.round(cap())) + " mg of sodium per " + portionWord() + ".";
+  }
+  function renderPortions() {
+    var box = $("portions"); clear(box);
+    [["100g", "Per 100 g", "standard"], ["serving", "Per serving", "USDA sizes"], ["custom", "Custom", "grams"]].forEach(function (p) {
+      var b = el("button", { type: "button", "aria-pressed": String(p[0] === state.portion) }, [el("b", { text: p[1] }), el("span", { text: p[2] })]);
+      b.addEventListener("click", function () { state.portion = p[0]; renderSettings(); schedule(0); });
+      box.appendChild(b);
+    });
+    $("grams-box").hidden = state.portion !== "custom";
+    $("portion-note").textContent = {
+      "100g": "Every food is compared at 100 g, as in the USDA tables.",
+      serving: "Each food is checked at its usual serving, like 1 cup or 3 oz.",
+      custom: "Every food is checked at the amount you enter."
+    }[state.portion];
   }
   function renderTopN() {
     var box = $("topn"); clear(box);
     state.meta.top_n_choices.forEach(function (n) {
-      var button = el("button", { type: "button", text: "Top " + n, "aria-pressed": String(n === state.topN) });
-      button.addEventListener("click", function () { state.topN = n; run(); });
-      box.appendChild(button);
+      var b = el("button", { type: "button", text: "Top " + n, "aria-pressed": String(n === state.topN) });
+      b.addEventListener("click", function () { state.topN = n; renderTopN(); schedule(0); });
+      box.appendChild(b);
     });
+  }
+  function kidneyValid() {
+    return state.meta.kidney_options.every(function (o) {
+      var k = state.kidney[o.id];
+      return !k.on || (k.value >= o.min && k.value <= o.max);
+    });
+  }
+  function renderKidney() {
+    $("kidney-on").checked = state.kidneyOn;
+    $("kidney-box").hidden = !state.kidneyOn;
+    var box = $("limits"); clear(box);
+    state.meta.kidney_options.forEach(function (o) {
+      var k = state.kidney[o.id];
+      var check = el("input", { type: "checkbox", id: "limit-" + o.id });
+      check.checked = k.on;
+      check.addEventListener("change", function () { k.on = check.checked; renderKidney(); schedule(0); });
+      var input = el("input", { type: "number", min: String(o.min), max: String(o.max), step: o.unit === "g" ? "1" : "10",
+                                value: String(k.value), "aria-label": o.label + " limit per meal" });
+      input.disabled = !k.on;
+      var bad = k.on && !(k.value >= o.min && k.value <= o.max);
+      if (bad) input.setAttribute("aria-invalid", "true");
+      input.addEventListener("input", function () {
+        k.value = Number(input.value);
+        var ok = input.value !== "" && k.value >= o.min && k.value <= o.max;
+        if (ok) input.removeAttribute("aria-invalid"); else input.setAttribute("aria-invalid", "true");
+        showKidneyError();
+        if (ok && kidneyValid()) schedule(400);
+      });
+      box.appendChild(el("div", { "class": "limit" }, [
+        el("label", { "for": "limit-" + o.id }, [check, o.label]),
+        el("span", { "class": "amount" }, [input, el("span", { "class": "unit", text: o.unit + " / meal" })])
+      ]));
+    });
+    showKidneyError();
+    updatePin();
+  }
+  function showKidneyError() {
+    var bad = state.meta.kidney_options.filter(function (o) {
+      var k = state.kidney[o.id];
+      return k.on && !(k.value >= o.min && k.value <= o.max);
+    });
+    var box = $("kidney-error");
+    box.hidden = !bad.length;
+    box.textContent = bad.map(function (o) { return o.label + ": enter " + num(o.min) + "\u2013" + num(o.max) + " " + o.unit; }).join(". ");
+  }
+  function kidneyParam() {
+    if (!state.kidneyOn) return "";
+    var on = state.meta.kidney_options.filter(function (o) { return state.kidney[o.id].on; });
+    return on.length ? "&kidney=" + on.map(function (o) { return o.id + ":" + state.kidney[o.id].value; }).join(",") : "";
   }
 
-  /* ---- results ---- */
-  function meter(label, valueText, fraction, over) {
-    var pct = Math.max(0, Math.min(1, fraction)) * 100;
-    return el("div", { "class": "meter" }, [
-      el("div", { "class": "row" }, [el("span", { text: label }), el("b", { text: valueText })]),
-      el("div", { "class": "bar", role: "presentation" }, [el("div", { "class": "fill", style: "width:" + pct.toFixed(1) + "%" })]),
-      over ? el("span", { "class": "pill", text: "OVER " + num(Math.round(over)) + " MG CAP" }) : null
-    ]);
+  /* Option A: keep the settings panel in view only when it fits on the screen; otherwise it scrolls with the page */
+  function updatePin() {
+    var panel = document.querySelector(".settings");
+    var fits = window.innerWidth > 960 && panel.offsetHeight + 48 <= window.innerHeight;
+    panel.classList.toggle("pinned", fits);
   }
-  function foodRow(food, cap, blocked) {
-    var where = (food.group ? food.group + " \u00b7 " : "") + "cluster " + food.cluster;
-    var chips = food.chips.map(function (c) {
-      return el("span", { "class": "nutrient" + (c.targeted ? " on" : ""), text: c.label + " " + amount(c.value, c.unit) });
+  window.addEventListener("resize", updatePin);
+  if (window.ResizeObserver) new ResizeObserver(updatePin).observe(document.querySelector(".settings"));
+
+  function renderVariety() {
+    var box = $("variety"); clear(box);
+    var tips = { low: "Closest matches only", medium: "Fewer near-copies of the same food", high: "Most variety" };
+    state.meta.variety_choices.forEach(function (v) {
+      var b = el("button", { type: "button", text: v.charAt(0).toUpperCase() + v.slice(1), title: tips[v] || "",
+                             "aria-pressed": String(v === state.variety) });
+      b.addEventListener("click", function () { state.variety = v; renderVariety(); schedule(0); });
+      box.appendChild(b);
     });
-    return el("li", { "class": "food" }, [
-      el("div", { "class": "rank", text: String(food.rank) }),
-      el("div", {}, [el("div", { "class": "name", text: food.name }), el("div", { "class": "meta", text: where }), el("div", { "class": "nutrients" }, chips)]),
-      meter("Match", Math.round(food.match * 100) + "%", food.match, 0),
-      meter("Sodium / 100 g", num(Math.round(food.sodium)) + " mg", food.sodium / cap, blocked ? cap : 0)
+  }
+  function renderSettings() { renderVariety(); renderPresets(); renderTargets(); renderAdd(); renderPlans(); renderPortions(); renderKidney(); renderTopN(); updatePin(); }
+
+  /* ---------- results ---------- */
+  function meter(label, valueText, fraction, extraClass, isLimit) {
+    var pct = Math.max(0, Math.min(1, fraction)) * 100;
+    return el("div", { "class": extraClass || "" }, [
+      el("div", { "class": "meter-top" }, [el("span", { text: label }), el("b", { text: valueText })]),
+      el("div", { "class": "bar", role: "presentation" }, [el("div", { "class": "fill" + (isLimit ? " limit" : ""), style: "width:" + pct.toFixed(1) + "%" })])
     ]);
   }
-  function renderSteps(data) {
-    var s = data.steps, box = $("steps"); clear(box);
-    var filled = s.clusters_used > 1 ? " \u00b7 filled from " + s.clusters_used + " clusters" : "";
-    var cards = [
-      ["1 \u00b7 Profile", data.profile.label, "23-nutrient target vector", ""],
-      ["2 \u00b7 Nearest cluster", "#" + s.nearest_cluster, num(s.cluster_size) + " candidate foods" + filled, ""],
-      ["3 \u00b7 Sodium filter", s.removed ? "\u2212" + num(s.removed) : "0", "foods over " + num(Math.round(data.profile.cap)) + " mg removed", s.removed ? "removed" : ""],
-      ["4 \u00b7 Rank", "Top " + s.top_n, "cosine similarity", ""]
-    ];
-    cards.forEach(function (c) {
-      box.appendChild(el("div", { "class": "step" }, [
-        el("div", { "class": "k", text: c[0] }), el("div", { "class": "v " + c[3], text: c[1] }), el("div", { "class": "c", text: c[2] })
+  function foodCard(food, capMg) {
+    var where = [food.group, food.portion].filter(Boolean).join(" · ");
+    var sodiumMeter = meter("Sodium", num(Math.round(food.sodium)) + " / " + num(Math.round(capMg)) + " mg", food.sodium / capMg, food.over_cap ? "over" : "", true);
+    var side = [meter("Goal match", Math.round(food.match * 100) + "%", food.match), sodiumMeter];
+    if (food.kidney.length) {
+      side.push(el("div", { "class": "kidney-bars" }, food.kidney.map(function (k) {
+        var text = k.value === null ? "no data" : amount(k.value, k.unit) + " / " + amount(k.limit, k.unit);
+        return meter(k.label, text, k.value === null ? 1 : k.value / k.limit, k.over ? "over" : "", true);
+      })));
+    }
+    if (food.reasons.length) {
+      var words = food.reasons.map(function (r) { return r === "sodium" ? "sodium" : r; });
+      side.push(el("div", { "class": "over-tag", text: "Over the " + words.join(" and ") + " limit" + (words.length > 1 ? "s" : "") }));
+    }
+    return el("li", { "class": "card food" }, [
+      el("div", { "class": "rank", text: String(food.rank) }),
+      el("div", {}, [
+        el("div", { "class": "name", text: food.name }),
+        el("div", { "class": "where" }, [where, food.needs_prep ? el("span", { "class": "prep", text: "Cook or prepare first", title: "Values are for the raw or unprepared food" }) : null]),
+        el("div", { "class": "chips" }, food.chips.map(function (c) {
+          return el("span", { "class": "chip" + (c.targeted ? " on" : ""), text: c.label + " " + amount(c.value, c.unit) });
+        }))
+      ]),
+      el("div", { "class": "side" }, side)
+    ]);
+  }
+  function sideList(sectionId, listId, items) {
+    var list = $(listId); clear(list);
+    $(sectionId).hidden = !items.length;
+    items.forEach(function (d) {
+      list.appendChild(el("li", { "class": "drink" }, [
+        el("div", {}, [el("div", { "class": "name", text: d.name }), el("div", { "class": "where", text: d.portion })]),
+        el("div", { "class": "num" }, [el("b", { text: Math.round(d.match * 100) + "%" }), "goal match"]),
+        el("div", { "class": "num" }, [el("b", { text: num(Math.round(d.sodium)) + " mg" }), "sodium"])
       ]));
     });
   }
+  function stat(label, value, cls) {
+    return el("div", { "class": "card stat" }, [el("div", { "class": "k", text: label }), el("div", { "class": "v " + (cls || ""), text: value })]);
+  }
   function render(data) {
-    var cap = data.profile.cap, list = $("foods"); clear(list);
-    renderSteps(data);
-    if (!data.foods.length) {
-      list.appendChild(el("li", { "class": "empty", text: "No foods pass the sodium filter for this goal." }));
+    var capMg = data.profile.cap, s = data.steps;
+    $("summary-title").textContent = data.profile.label;
+    var sum = $("summary-text"); clear(sum);
+    if (data.foods.length) {
+      var kidneyOn = data.profile.kidney.length > 0;
+      sum.appendChild(el("span", { "class": "safe-badge", text: "\u2713 All " + data.foods.length + " within your " +
+        (kidneyOn ? "sodium and kidney limits" : num(Math.round(capMg)) + " mg sodium limit") }));
+      sum.appendChild(document.createTextNode(" per " + portionWord()));
     }
-    data.foods.forEach(function (food) { list.appendChild(foodRow(food, cap, false)); });
+    var warning = $("warning"); clear(warning);
+    warning.hidden = !data.profile.warnings.length;
+    data.profile.warnings.forEach(function (w) { warning.appendChild(el("b", { text: "Heads up: " })); warning.appendChild(document.createTextNode(w)); });
+
+    var stats = $("stats"); clear(stats);
+    stats.appendChild(stat("Foods in your best-match group", num(s.cluster_size)));
+    stats.appendChild(stat("Removed for too much sodium", num(s.removed), s.removed ? "warn" : ""));
+    if (data.profile.kidney.length) stats.appendChild(stat("Removed for kidney limits", num(s.removed_kidney), s.removed_kidney ? "warn" : ""));
+    stats.appendChild(stat("Sodium checked", data.profile.portion === "serving" ? "Per serving" :
+      data.profile.portion === "custom" ? "Per " + data.profile.grams + " g" : "Per 100 g"));
+
+    var list = $("foods"); clear(list);
+    if (!data.foods.length) list.appendChild(el("li", { "class": "card empty", text: "No foods fit these settings. Try a larger limit or a smaller portion." }));
+    data.foods.forEach(function (f) { list.appendChild(foodCard(f, capMg)); });
+
+    sideList("drinks", "drink-list", data.drinks);
+    sideList("baby", "baby-list", data.baby_foods);
 
     var blocked = $("blocked"), blist = $("blocked-foods"); clear(blist);
     blocked.hidden = !data.blocked.length;
     if (data.blocked.length) {
-      var capText = num(Math.round(cap));
-      $("blocked-count").textContent = num(data.steps.removed) + " removed from cluster #" + data.steps.nearest_cluster;
-      $("blocked-desc").textContent = "These are the best-matching foods that went over the " + capText +
-        " mg cap. A soft-preference system could still recommend them. Ours never will.";
-      data.blocked.forEach(function (food) { blist.appendChild(foodRow(food, cap, true)); });
+      $("blocked-count").textContent = data.blocked.length + " shown of " + num(s.removed + s.removed_kidney) + " removed";
+      $("blocked-desc").textContent = "These match your goals well but go over " +
+        (data.profile.kidney.length ? "a sodium or kidney limit" : "the sodium limit") + " for this portion, so they are never recommended.";
+      data.blocked.forEach(function (f) { blist.appendChild(foodCard(f, capMg)); });
     }
   }
 
-  /* ---- talking to the server ---- */
+  /* ---------- server ---------- */
   function showError(message) {
     var box = $("error"); clear(box);
-    if (!message) { box.hidden = true; return; }
-    box.appendChild(el("b", { text: "Could not get recommendations. " }));
-    box.appendChild(document.createTextNode(message));
-    box.hidden = false;
+    box.hidden = !message;
+    if (message) { box.appendChild(el("b", { text: "Could not get recommendations. " })); box.appendChild(document.createTextNode(message)); }
   }
   function getJSON(path) {
-    return fetch(path, { cache: "no-store" }).then(function (response) {
-      return response.json().then(function (body) {
-        if (!response.ok) throw new Error(body.error || response.statusText);
-        return body;
-      });
+    return fetch(path, { cache: "no-store" }).then(function (r) {
+      return r.json().then(function (body) { if (!r.ok) throw new Error(body.error || r.statusText); return body; });
     });
   }
+  function schedule(delay) { clearTimeout(state.timer); state.timer = setTimeout(run, delay); }
   function run() {
-    var ticket = ++state.request, button = $("go");
-    renderTopN();
-    button.disabled = true; $("foods").setAttribute("aria-busy", "true");
-    var path = "/api/recommend?goal=" + encodeURIComponent(state.goal) + "&limit=" + state.limit + "&top_n=" + state.topN;
-    return getJSON(path).then(function (data) {
-      if (ticket !== state.request) return;
-      showError(""); render(data);
-      state.shown = { goal: state.goal, limit: state.limit };
-      renderProfile();
+    if (state.kidneyOn && !kidneyValid()) return;
+    var ticket = ++state.request;
+    var targets = Object.keys(state.targets).map(function (id) { return id + ":" + state.targets[id]; }).join(",");
+    var what = state.preset ? "goal=" + state.preset : "targets=" + encodeURIComponent(targets);
+    var path = "/api/recommend?limit=" + state.limit + "&top_n=" + state.topN + "&" + what +
+      "&portion=" + state.portion + (state.portion === "custom" ? "&grams=" + state.grams : "") + kidneyParam() +
+      "&variety=" + state.variety;
+    $("foods").setAttribute("aria-busy", "true");
+    getJSON(path).then(function (data) {
+      if (ticket === state.request) { showError(""); render(data); }
     }).catch(function (err) {
-      if (ticket !== state.request) return;
-      showError(err.message === "Failed to fetch" ? "The server is not reachable. Is python3 ui/server.py still running?" : err.message);
-    }).then(function () {
-      if (ticket !== state.request) return;
-      button.disabled = false; $("foods").removeAttribute("aria-busy");
-    });
+      if (ticket === state.request) showError(err.message === "Failed to fetch" ? "The server is not reachable. Is ui/server.py still running?" : err.message);
+    }).then(function () { if (ticket === state.request) $("foods").removeAttribute("aria-busy"); });
   }
 
-  $("go").addEventListener("click", run);
+  $("add").addEventListener("change", function () {
+    var id = $("add").value;
+    if (!id) return;
+    state.targets[id] = 50; state.preset = null;
+    renderSettings(); schedule(0);
+  });
+  $("grams").addEventListener("input", function () {
+    var raw = $("grams").value, g = Math.round(Number(raw)), r = state.meta.grams_range;
+    var ok = raw !== "" && g >= r[0] && g <= r[1];
+    $("grams-error").hidden = ok;
+    $("grams-error").textContent = "Enter an amount from " + r[0] + " to " + num(r[1]) + " g. Still showing " + state.grams + " g.";
+    if (ok) { $("grams").removeAttribute("aria-invalid"); state.grams = g; renderPlans(); schedule(400); }
+    else $("grams").setAttribute("aria-invalid", "true");
+  });
+  $("kidney-on").addEventListener("change", function () {
+    state.kidneyOn = $("kidney-on").checked; renderKidney(); schedule(0);
+  });
+
+  /* settings can come from the link, e.g. ?goal=low_carb&portion=serving or ?targets=protein:80,fiber:70 */
+  function readLink(meta) {
+    var q = new URLSearchParams(location.search);
+    var goal = meta.goals.filter(function (g) { return g.id === q.get("goal"); })[0];
+    if (goal) { state.preset = goal.id; state.targets = Object.assign({}, goal.sliders); }
+    if (q.get("targets")) {
+      var t = {};
+      q.get("targets").split(",").forEach(function (part) {
+        var kv = part.split(":"), p = Number(kv[1]);
+        if (option(kv[0]) && meta.pct_steps.indexOf(p) >= 0) t[kv[0]] = p;
+      });
+      if (Object.keys(t).length) { state.targets = t; state.preset = null; }
+    }
+    if (meta.portions.indexOf(q.get("portion")) >= 0) state.portion = q.get("portion");
+    if (meta.variety_choices.indexOf(q.get("variety")) >= 0) state.variety = q.get("variety");
+    var n = Number(q.get("top_n"));
+    if (meta.top_n_choices.indexOf(n) >= 0) state.topN = n;
+    var g = Number(q.get("grams"));
+    if (g >= meta.grams_range[0] && g <= meta.grams_range[1]) { state.grams = g; $("grams").value = String(g); }
+    var limit = Number(q.get("limit"));
+    if (meta.plans.some(function (p) { return p.limit === limit; })) state.limit = limit;
+    if (q.get("kidney") !== null) {          // ?kidney=on (NKF defaults) or ?kidney=protein:20,phosphorus:250
+      state.kidneyOn = true;
+      if (q.get("kidney") !== "on") {
+        var given = {};
+        q.get("kidney").split(",").forEach(function (part) { var kv = part.split(":"); given[kv[0]] = Number(kv[1]); });
+        meta.kidney_options.forEach(function (o) {
+          state.kidney[o.id] = { on: o.id in given, value: o.id in given ? given[o.id] : o.default };
+        });
+      }
+    }
+  }
+
   getJSON("/api/meta").then(function (meta) {
     state.meta = meta;
-    state.goal = meta.default.goal; state.limit = meta.default.limit; state.topN = meta.default.top_n;
-    $("src").textContent = meta.source;
-    $("counts").textContent = num(meta.foods) + " foods \u00b7 " + meta.nutrients + " nutrients";
-    renderProfile();
-    return run();
-  }).catch(function (err) {
-    showError(err.message === "Failed to fetch" ? "The server is not reachable. Is python3 ui/server.py still running?" : err.message);
-  });
+    state.preset = meta.default.goal;
+    state.targets = Object.assign({}, meta.goals.filter(function (g) { return g.id === meta.default.goal; })[0].sliders);
+    state.limit = meta.default.limit; state.topN = meta.default.top_n; state.variety = meta.default_variety;
+    meta.kidney_options.forEach(function (o) { state.kidney[o.id] = { on: true, value: o.default }; });
+    readLink(meta);
+    $("source").textContent = meta.source + " · " + num(meta.foods) + " foods";
+    renderSettings(); run();
+  }).catch(function (err) { showError(err.message); });
 })();
 </script>
 </body>
