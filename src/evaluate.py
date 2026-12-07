@@ -2,11 +2,11 @@ import numpy as np
 import time
 import pandas as pd
 from ranking import recommend, rank_by_similarity, scaled_table, make_profile, PRESETS
-from user_profiles import add_low_sodium, add_kidney
+from user_profiles import add_low_sodium, add_kidney, add_diabetes
 from scipy.spatial.distance import pdist
 from ranking import SODIUM_COLUMN
 from constraints import (selected_table, sodium_cap_per_100g, portion_grams, load_serving_grams,
-                         kidney_table, KIDNEY_CAPS)
+                         kidney_table, KIDNEY_CAPS, diabetes_table, DIABETES_CAPS)
 from pathlib import Path
 
 from dataset import PROJECT_ROOT, RESULTS_DIR   # results/ or results/combined/ (see dataset.py)
@@ -255,6 +255,49 @@ def summarize_kidney(results):
     summary["worst_fidelity_change_pct"] = by_tier["fidelity_change_pct"].min()
     return summary
 
+def diabetes_violation_rate(result, caps=DIABETES_CAPS, grams=100):
+    """Returns the fraction of recommended foods over the carb or sugar cap in a `grams` portion.
+    A food with no sugar value counts as over"""
+    if len(result) == 0:
+        return np.nan
+    g = portion_grams(result.index, grams)
+    amounts = diabetes_table.loc[result.index, list(caps)].mul(g / 100, axis=0)
+    return (~amounts.le(pd.Series(caps)).all(axis=1)).mean()
+
+def compare_diabetes(profiles, top_n=10):
+    """Runs every profile twice: hypertension only (DASH sodium) and with the diabetes caps on.
+    Both lists are checked against the diabetes caps, so we see what the DASH-only list would let through"""
+    rows = []
+    for name, profile in profiles:
+        dash = recommend(profile, top_n)
+        diab = recommend(add_diabetes(profile), top_n)
+        rows.append({
+            "profile": name,
+            "tier": profile["sodium_limit"],
+            "n_diab": len(diab),
+            "diabetes_vr_dash": diabetes_violation_rate(dash),
+            "diabetes_vr_diab": diabetes_violation_rate(diab),
+            "fidelity_dash": fidelity(dash),
+            "fidelity_diab": fidelity(diab),
+            "jaccard": jaccard(dash, diab),
+            "clusters_used_dash": dash["cluster"].nunique(),
+            "clusters_used_diab": diab["cluster"].nunique(),
+        })
+    return pd.DataFrame(rows).set_index("profile")
+
+def summarize_diabetes(results):
+    """Averages the diabetes comparison per tier and counts the profiles that matter"""
+    results = results.copy()
+    results["fidelity_change_pct"] = 100 * (results["fidelity_diab"] - results["fidelity_dash"]) / results["fidelity_dash"]
+    by_tier = results.groupby("tier")
+    summary = by_tier.mean(numeric_only=True)
+    summary["profiles"] = by_tier.size()
+    summary["dash_violating_diabetes"] = by_tier["diabetes_vr_dash"].apply(lambda s: (s > 0).sum())
+    summary["diab_short_lists"] = by_tier["n_diab"].apply(lambda s: (s < 10).sum())
+    summary["diab_filled"] = by_tier["clusters_used_diab"].apply(lambda s: (s > 1).sum())
+    summary["worst_fidelity_change_pct"] = by_tier["fidelity_change_pct"].min()
+    return summary
+
 if __name__ == "__main__":
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     results = run_evaluation(make_profiles())
@@ -316,3 +359,16 @@ if __name__ == "__main__":
     salty_kidney_summary = summarize_kidney(salty_kidney)
     salty_kidney_summary.to_csv(RESULTS_DIR / "salty_kidney_comparison_summary.csv")
     print(salty_kidney_summary.round(4).T)
+
+    # Diabetes caps (45 g carbs, 10 g sugar per meal): same users, hypertension only vs. with the caps on
+    diabetes_results = compare_diabetes(make_profiles())
+    diabetes_results.to_csv(RESULTS_DIR / "diabetes_comparison_results.csv")
+    diabetes_summary = summarize_diabetes(diabetes_results)
+    diabetes_summary.to_csv(RESULTS_DIR / "diabetes_comparison_summary.csv")
+    print(diabetes_summary.round(4).T)
+
+    salty_diabetes = compare_diabetes(salty)
+    salty_diabetes.to_csv(RESULTS_DIR / "salty_diabetes_comparison_results.csv")
+    salty_diabetes_summary = summarize_diabetes(salty_diabetes)
+    salty_diabetes_summary.to_csv(RESULTS_DIR / "salty_diabetes_comparison_summary.csv")
+    print(salty_diabetes_summary.round(4).T)
