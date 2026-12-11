@@ -126,3 +126,13 @@ def test_diabetes_and_kidney_together_stay_under_every_cap():
 def test_soft_mode_ignores_diabetes_caps():
     profile = make_profile(scaled_table, PRESETS["low_carb"], 1500)
     assert recommend(add_diabetes(profile), 10, hard=False).equals(recommend(profile, 10, hard=False))
+
+
+@pytest.mark.parametrize("preset", list(PRESETS))
+@pytest.mark.parametrize("daily_limit", [1500, 2300])
+def test_violation_split_adds_up(preset, daily_limit):
+    from evaluate import diabetes_violation_rate, diabetes_violation_split
+    profile = make_profile(scaled_table, PRESETS[preset], daily_limit)
+    over, unknown = diabetes_violation_split(recommend(profile, 10))
+    assert over + unknown == pytest.approx(diabetes_violation_rate(recommend(profile, 10)))
+    assert diabetes_violation_split(recommend(add_diabetes(profile), 10)) == (0, 0)
