@@ -84,4 +84,3 @@ def filter_by_sodium(df, daily_limit, beta=1/3, grams=100):
     kept = df[mask]
     return kept
 
-result = filter_by_sodium(selected_table,1500)
