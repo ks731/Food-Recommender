@@ -264,6 +264,17 @@ def diabetes_violation_rate(result, caps=DIABETES_CAPS, grams=100):
     amounts = diabetes_table.loc[result.index, list(caps)].mul(g / 100, axis=0)
     return (~amounts.le(pd.Series(caps)).all(axis=1)).mean()
 
+def diabetes_violation_split(result, caps=DIABETES_CAPS, grams=100):
+    """Splits diabetes_violation_rate in two: (share over a cap, share with unknown sugar).
+    A missing value never counts as over. The two add up to diabetes_violation_rate"""
+    if len(result) == 0:
+        return np.nan, np.nan
+    g = portion_grams(result.index, grams)
+    amounts = diabetes_table.loc[result.index, list(caps)].mul(g / 100, axis=0)
+    over = amounts.gt(pd.Series(caps)).any(axis=1)
+    unknown = amounts.isna().any(axis=1) & ~over
+    return over.mean(), unknown.mean()
+
 def compare_diabetes(profiles, top_n=10):
     """Runs every profile twice: hypertension only (DASH sodium) and with the diabetes caps on.
     Both lists are checked against the diabetes caps, so we see what the DASH-only list would let through"""
@@ -271,11 +282,14 @@ def compare_diabetes(profiles, top_n=10):
     for name, profile in profiles:
         dash = recommend(profile, top_n)
         diab = recommend(add_diabetes(profile), top_n)
+        over_dash, unknown_dash = diabetes_violation_split(dash)
         rows.append({
             "profile": name,
             "tier": profile["sodium_limit"],
             "n_diab": len(diab),
             "diabetes_vr_dash": diabetes_violation_rate(dash),
+            "diabetes_over_dash": over_dash,
+            "diabetes_unknown_dash": unknown_dash,
             "diabetes_vr_diab": diabetes_violation_rate(diab),
             "fidelity_dash": fidelity(dash),
             "fidelity_diab": fidelity(diab),
@@ -293,6 +307,8 @@ def summarize_diabetes(results):
     summary = by_tier.mean(numeric_only=True)
     summary["profiles"] = by_tier.size()
     summary["dash_violating_diabetes"] = by_tier["diabetes_vr_dash"].apply(lambda s: (s > 0).sum())
+    summary["dash_over_diabetes"] = by_tier["diabetes_over_dash"].apply(lambda s: (s > 0).sum())
+    summary["dash_unknown_diabetes"] = by_tier["diabetes_unknown_dash"].apply(lambda s: (s > 0).sum())
     summary["diab_short_lists"] = by_tier["n_diab"].apply(lambda s: (s < 10).sum())
     summary["diab_filled"] = by_tier["clusters_used_diab"].apply(lambda s: (s > 1).sum())
     summary["worst_fidelity_change_pct"] = by_tier["fidelity_change_pct"].min()

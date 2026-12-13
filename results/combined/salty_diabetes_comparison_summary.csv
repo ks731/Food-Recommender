@@ -1,3 +1,3 @@
-tier,n_diab,diabetes_vr_dash,diabetes_vr_diab,fidelity_dash,fidelity_diab,jaccard,clusters_used_dash,clusters_used_diab,fidelity_change_pct,profiles,dash_violating_diabetes,diab_short_lists,diab_filled,worst_fidelity_change_pct
-1500,10.0,0.256,0.0,0.82632021529328,0.7625034387224975,0.6983373936005515,1.0,1.0,-7.183618287484169,100,56,0,0,-60.71931785684497
-2300,10.0,0.315,0.0,0.8235157378491251,0.7211364119127807,0.6595028011204482,1.0,1.0,-11.437987572364714,100,54,0,0,-107.67255801904254
+tier,n_diab,diabetes_vr_dash,diabetes_over_dash,diabetes_unknown_dash,diabetes_vr_diab,fidelity_dash,fidelity_diab,jaccard,clusters_used_dash,clusters_used_diab,fidelity_change_pct,profiles,dash_violating_diabetes,dash_over_diabetes,dash_unknown_diabetes,diab_short_lists,diab_filled,worst_fidelity_change_pct
+1500,10.0,0.256,0.182,0.07400000000000001,0.0,0.82632021529328,0.7625034387224975,0.6983373936005515,1.0,1.0,-7.183618287484169,100,56,24,37,0,0,-60.71931785684497
+2300,10.0,0.315,0.27899999999999997,0.036000000000000004,0.0,0.8235157378491251,0.7211364119127807,0.6595028011204482,1.0,1.0,-11.437987572364714,100,54,33,25,0,0,-107.67255801904254
