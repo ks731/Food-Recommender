@@ -1,0 +1,17 @@
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{SR Legacy} & \multicolumn{4}{c}{SR + FNDDS} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+ & \multicolumn{2}{c}{1,500} & \multicolumn{2}{c}{2,300} & \multicolumn{2}{c}{1,500} & \multicolumn{2}{c}{2,300} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Method & Users & Fid. & Users & Fid. & Users & Fid. & Users & Fid. \\
+\midrule
+No filter & 35 & 0.838 & 27 & 0.825 & 30 & 0.832 & 28 & 0.827 \\
+Low-sodium pref. (best of 6) & 31 & 0.839 & 27 & 0.826 & 23 & 0.831 & 17 & 0.828 \\
+\midrule
+Soft penalty, $\lambda=0.1$ & 10 & 0.831 & 15 & 0.821 & 13 & 0.825 & 12 & 0.822 \\
+Soft penalty, $\lambda=0.2$ & 3 & 0.824 & 2 & 0.814 & 4 & 0.815 & 7 & 0.815 \\
+Soft penalty, $\lambda=0.5$ & 0 & 0.809 & 0 & 0.804 & 0 & 0.793 & 0 & 0.798 \\
+\textbf{Hard filter} & \textbf{0} & \textbf{0.831} & \textbf{0} & \textbf{0.822} & \textbf{0} & \textbf{0.826} & \textbf{0} & \textbf{0.824} \\
+\bottomrule
+\end{tabular}
