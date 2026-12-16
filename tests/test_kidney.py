@@ -96,3 +96,13 @@ def test_kidney_caps_work_with_per_food_servings():
 def test_soft_mode_ignores_kidney_caps():
     profile = make_profile(scaled_table, PRESETS["low_carb"], 1500)
     assert recommend(add_kidney(profile), 10, hard=False).equals(recommend(profile, 10, hard=False))
+
+
+@pytest.mark.parametrize("preset", list(PRESETS))
+@pytest.mark.parametrize("daily_limit", [1500, 2300])
+def test_violation_split_adds_up(preset, daily_limit):
+    from evaluate import kidney_violation_rate, kidney_violation_split
+    profile = make_profile(scaled_table, PRESETS[preset], daily_limit)
+    over, unknown = kidney_violation_split(recommend(profile, 10))
+    assert over + unknown == pytest.approx(kidney_violation_rate(recommend(profile, 10)))
+    assert kidney_violation_split(recommend(add_kidney(profile), 10)) == (0, 0)

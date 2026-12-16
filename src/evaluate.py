@@ -221,6 +221,17 @@ def kidney_violation_rate(result, caps=KIDNEY_CAPS, grams=100):
     amounts = kidney_table.loc[result.index, list(caps)].mul(g / 100, axis=0)
     return (~amounts.le(pd.Series(caps)).all(axis=1)).mean()
 
+def kidney_violation_split(result, caps=KIDNEY_CAPS, grams=100):
+    """Splits kidney_violation_rate in two: (share over a cap, share with an unknown value, e.g. no phosphorus
+    in USDA). A missing value never counts as over. The two add up to kidney_violation_rate"""
+    if len(result) == 0:
+        return np.nan, np.nan
+    g = portion_grams(result.index, grams)
+    amounts = kidney_table.loc[result.index, list(caps)].mul(g / 100, axis=0)
+    over = amounts.gt(pd.Series(caps)).any(axis=1)
+    unknown = amounts.isna().any(axis=1) & ~over
+    return over.mean(), unknown.mean()
+
 def compare_kidney(profiles, top_n=10):
     """Runs every profile twice: hypertension only (DASH sodium) and with the kidney caps on.
     Both lists are checked against the kidney caps, so we see what the DASH-only list would let through"""
@@ -228,11 +239,14 @@ def compare_kidney(profiles, top_n=10):
     for name, profile in profiles:
         dash = recommend(profile, top_n)
         ckd = recommend(add_kidney(profile), top_n)
+        over_dash, unknown_dash = kidney_violation_split(dash)
         rows.append({
             "profile": name,
             "tier": profile["sodium_limit"],
             "n_ckd": len(ckd),
             "kidney_vr_dash": kidney_violation_rate(dash),
+            "kidney_over_dash": over_dash,
+            "kidney_unknown_dash": unknown_dash,
             "kidney_vr_ckd": kidney_violation_rate(ckd),
             "fidelity_dash": fidelity(dash),
             "fidelity_ckd": fidelity(ckd),
@@ -250,6 +264,8 @@ def summarize_kidney(results):
     summary = by_tier.mean(numeric_only=True)
     summary["profiles"] = by_tier.size()
     summary["dash_violating_kidney"] = by_tier["kidney_vr_dash"].apply(lambda s: (s > 0).sum())
+    summary["dash_over_kidney"] = by_tier["kidney_over_dash"].apply(lambda s: (s > 0).sum())
+    summary["dash_unknown_kidney"] = by_tier["kidney_unknown_dash"].apply(lambda s: (s > 0).sum())
     summary["ckd_short_lists"] = by_tier["n_ckd"].apply(lambda s: (s < 10).sum())
     summary["ckd_filled"] = by_tier["clusters_used_ckd"].apply(lambda s: (s > 1).sum())
     summary["worst_fidelity_change_pct"] = by_tier["fidelity_change_pct"].min()
