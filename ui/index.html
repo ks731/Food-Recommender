@@ -39,7 +39,6 @@
   header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 32px; }
   h1 { font-size: 32px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
   .tagline { margin-top: 8px; color: var(--muted); font-size: 17px; }
-  .source { color: var(--muted); font-size: 14px; text-align: right; }
 
   .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
@@ -179,7 +178,6 @@
     .stat .v { font-size: 18px; }
     .food { grid-template-columns: 28px minmax(0, 1fr); }
     .side { grid-column: 2; }
-    .source { text-align: left; }
   }
 </style>
 </head>
@@ -188,9 +186,8 @@
   <header>
     <div>
       <h1>DASH Food Recommender</h1>
-      <p class="tagline">Foods that fit your nutrition goals, and always stay within your sodium limit.</p>
+      <p class="tagline">Foods that fit your nutrition goals and always stay within your health limits.</p>
     </div>
-    <p class="source" id="source">&nbsp;</p>
   </header>
 
   <div class="layout">
@@ -216,11 +213,25 @@
           <input type="checkbox" id="kidney-on" role="switch">
         </label>
         <div id="kidney-box" hidden>
-          <div class="limits" id="limits"></div>
+          <div class="limits" id="kidney-limits"></div>
           <p class="field-error" id="kidney-error" hidden></p>
           <p class="note">Defaults are the National Kidney Foundation's per-meal amounts for CKD stages 3&ndash;4
             (not on dialysis). Use the limits your care team gives you. NKF's sodium amount, 500 mg per meal,
             matches the 1,500 mg plan above.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <label class="switch" for="diabetes-on">
+          <span class="switch-text"><b>Diabetes-friendly limits</b><span>Carbohydrate and sugar per meal</span></span>
+          <input type="checkbox" id="diabetes-on" role="switch">
+        </label>
+        <div id="diabetes-box" hidden>
+          <div class="limits" id="diabetes-limits"></div>
+          <p class="field-error" id="diabetes-error" hidden></p>
+          <p class="note">Defaults: 45 g carbohydrate per meal (the low end of the usual carb-counting range) and
+            10 g sugar. USDA lists total sugar, not added sugar, so this limit is stricter than an added-sugar one.
+            Foods with no sugar value are left out. Use the limits your care team gives you.</p>
         </div>
       </section>
 
@@ -289,7 +300,9 @@
 (function () {
   "use strict";
   var state = { meta: null, targets: {}, preset: null, limit: null, portion: "100g", grams: 200, topN: null,
-                kidneyOn: false, kidney: {}, variety: "medium", request: 0, timer: null };
+                cond: { kidney: { on: false, limits: {} }, diabetes: { on: false, limits: {} } },
+                variety: "medium", request: 0, timer: null };
+  var CONDITIONS = ["kidney", "diabetes"];      // each has a switch, editable limits, and bars on the food cards
   var $ = function (id) { return document.getElementById(id); };
 
   function el(tag, props, children) {
@@ -410,54 +423,58 @@
       box.appendChild(b);
     });
   }
-  function kidneyValid() {
-    return state.meta.kidney_options.every(function (o) {
-      var k = state.kidney[o.id];
+  function opts(name) { return state.meta[name + "_options"]; }
+  function limitsValid(name) {
+    var c = state.cond[name];
+    return !c.on || opts(name).every(function (o) {
+      var k = c.limits[o.id];
       return !k.on || (k.value >= o.min && k.value <= o.max);
     });
   }
-  function renderKidney() {
-    $("kidney-on").checked = state.kidneyOn;
-    $("kidney-box").hidden = !state.kidneyOn;
-    var box = $("limits"); clear(box);
-    state.meta.kidney_options.forEach(function (o) {
-      var k = state.kidney[o.id];
-      var check = el("input", { type: "checkbox", id: "limit-" + o.id });
+  function renderLimits(name) {
+    var c = state.cond[name];
+    $(name + "-on").checked = c.on;
+    $(name + "-box").hidden = !c.on;
+    var box = $(name + "-limits"); clear(box);
+    opts(name).forEach(function (o) {
+      var k = c.limits[o.id];
+      var check = el("input", { type: "checkbox", id: name + "-limit-" + o.id });
       check.checked = k.on;
-      check.addEventListener("change", function () { k.on = check.checked; renderKidney(); schedule(0); });
+      check.addEventListener("change", function () { k.on = check.checked; renderLimits(name); schedule(0); });
       var input = el("input", { type: "number", min: String(o.min), max: String(o.max), step: o.unit === "g" ? "1" : "10",
                                 value: String(k.value), "aria-label": o.label + " limit per meal" });
       input.disabled = !k.on;
-      var bad = k.on && !(k.value >= o.min && k.value <= o.max);
-      if (bad) input.setAttribute("aria-invalid", "true");
+      if (k.on && !(k.value >= o.min && k.value <= o.max)) input.setAttribute("aria-invalid", "true");
       input.addEventListener("input", function () {
         k.value = Number(input.value);
         var ok = input.value !== "" && k.value >= o.min && k.value <= o.max;
         if (ok) input.removeAttribute("aria-invalid"); else input.setAttribute("aria-invalid", "true");
-        showKidneyError();
-        if (ok && kidneyValid()) schedule(400);
+        showLimitError(name);
+        if (ok && limitsValid(name)) schedule(400);
       });
       box.appendChild(el("div", { "class": "limit" }, [
-        el("label", { "for": "limit-" + o.id }, [check, o.label]),
+        el("label", { "for": name + "-limit-" + o.id }, [check, o.label]),
         el("span", { "class": "amount" }, [input, el("span", { "class": "unit", text: o.unit + " / meal" })])
       ]));
     });
-    showKidneyError();
+    showLimitError(name);
     updatePin();
   }
-  function showKidneyError() {
-    var bad = state.meta.kidney_options.filter(function (o) {
-      var k = state.kidney[o.id];
+  function showLimitError(name) {
+    var c = state.cond[name];
+    var bad = opts(name).filter(function (o) {
+      var k = c.limits[o.id];
       return k.on && !(k.value >= o.min && k.value <= o.max);
     });
-    var box = $("kidney-error");
+    var box = $(name + "-error");
     box.hidden = !bad.length;
     box.textContent = bad.map(function (o) { return o.label + ": enter " + num(o.min) + "\u2013" + num(o.max) + " " + o.unit; }).join(". ");
   }
-  function kidneyParam() {
-    if (!state.kidneyOn) return "";
-    var on = state.meta.kidney_options.filter(function (o) { return state.kidney[o.id].on; });
-    return on.length ? "&kidney=" + on.map(function (o) { return o.id + ":" + state.kidney[o.id].value; }).join(",") : "";
+  function limitParam(name) {
+    var c = state.cond[name];
+    if (!c.on) return "";
+    var on = opts(name).filter(function (o) { return c.limits[o.id].on; });
+    return on.length ? "&" + name + "=" + on.map(function (o) { return o.id + ":" + c.limits[o.id].value; }).join(",") : "";
   }
 
   /* Option A: keep the settings panel in view only when it fits on the screen; otherwise it scrolls with the page */
@@ -479,7 +496,7 @@
       box.appendChild(b);
     });
   }
-  function renderSettings() { renderVariety(); renderPresets(); renderTargets(); renderAdd(); renderPlans(); renderPortions(); renderKidney(); renderTopN(); updatePin(); }
+  function renderSettings() { renderVariety(); renderPresets(); renderTargets(); renderAdd(); renderPlans(); renderPortions(); CONDITIONS.forEach(renderLimits); renderTopN(); updatePin(); }
 
   /* ---------- results ---------- */
   function meter(label, valueText, fraction, extraClass, isLimit) {
@@ -493,15 +510,20 @@
     var where = [food.group, food.portion].filter(Boolean).join(" · ");
     var sodiumMeter = meter("Sodium", num(Math.round(food.sodium)) + " / " + num(Math.round(capMg)) + " mg", food.sodium / capMg, food.over_cap ? "over" : "", true);
     var side = [meter("Goal match", Math.round(food.match * 100) + "%", food.match), sodiumMeter];
-    if (food.kidney.length) {
-      side.push(el("div", { "class": "kidney-bars" }, food.kidney.map(function (k) {
+    var checks = (food.kidney || []).concat(food.diabetes || []);
+    if (checks.length) {
+      side.push(el("div", { "class": "kidney-bars" }, checks.map(function (k) {
         var text = k.value === null ? "no data" : amount(k.value, k.unit) + " / " + amount(k.limit, k.unit);
         return meter(k.label, text, k.value === null ? 1 : k.value / k.limit, k.over ? "over" : "", true);
       })));
     }
     if (food.reasons.length) {
-      var words = food.reasons.map(function (r) { return r === "sodium" ? "sodium" : r; });
-      side.push(el("div", { "class": "over-tag", text: "Over the " + words.join(" and ") + " limit" + (words.length > 1 ? "s" : "") }));
+      var unknown = checks.filter(function (k) { return k.value === null; }).map(function (k) { return k.label.toLowerCase(); });
+      var over = food.reasons.filter(function (r) { return unknown.indexOf(r) < 0; });
+      var parts = [];
+      if (over.length) parts.push("Over the " + over.join(" and ") + " limit" + (over.length > 1 ? "s" : ""));
+      if (unknown.length) parts.push("No USDA value for " + unknown.join(" or "));
+      side.push(el("div", { "class": "over-tag", text: parts.join(". ") }));
     }
     return el("li", { "class": "card food" }, [
       el("div", { "class": "rank", text: String(food.rank) }),
@@ -534,9 +556,9 @@
     $("summary-title").textContent = data.profile.label;
     var sum = $("summary-text"); clear(sum);
     if (data.foods.length) {
-      var kidneyOn = data.profile.kidney.length > 0;
+      var extra = [data.profile.kidney.length ? "kidney" : null, data.profile.diabetes.length ? "diabetes" : null].filter(Boolean);
       sum.appendChild(el("span", { "class": "safe-badge", text: "\u2713 All " + data.foods.length + " within your " +
-        (kidneyOn ? "sodium and kidney limits" : num(Math.round(capMg)) + " mg sodium limit") }));
+        (extra.length ? "sodium and " + extra.join(" and ") + " limits" : num(Math.round(capMg)) + " mg sodium limit") }));
       sum.appendChild(document.createTextNode(" per " + portionWord()));
     }
     var warning = $("warning"); clear(warning);
@@ -547,6 +569,7 @@
     stats.appendChild(stat("Foods in your best-match group", num(s.cluster_size)));
     stats.appendChild(stat("Removed for too much sodium", num(s.removed), s.removed ? "warn" : ""));
     if (data.profile.kidney.length) stats.appendChild(stat("Removed for kidney limits", num(s.removed_kidney), s.removed_kidney ? "warn" : ""));
+    if (data.profile.diabetes.length) stats.appendChild(stat("Removed for diabetes limits", num(s.removed_diabetes), s.removed_diabetes ? "warn" : ""));
     stats.appendChild(stat("Sodium checked", data.profile.portion === "serving" ? "Per serving" :
       data.profile.portion === "custom" ? "Per " + data.profile.grams + " g" : "Per 100 g"));
 
@@ -560,9 +583,10 @@
     var blocked = $("blocked"), blist = $("blocked-foods"); clear(blist);
     blocked.hidden = !data.blocked.length;
     if (data.blocked.length) {
-      $("blocked-count").textContent = data.blocked.length + " shown of " + num(s.removed + s.removed_kidney) + " removed";
+      $("blocked-count").textContent = data.blocked.length + " shown of " + num(s.removed + s.removed_kidney + s.removed_diabetes) + " removed";
+      var anyExtra = data.profile.kidney.length || data.profile.diabetes.length;
       $("blocked-desc").textContent = "These match your goals well but go over " +
-        (data.profile.kidney.length ? "a sodium or kidney limit" : "the sodium limit") + " for this portion, so they are never recommended.";
+        (anyExtra ? "one of your limits" : "the sodium limit") + " for this portion (or have no USDA value for a limited nutrient), so they are never recommended.";
       data.blocked.forEach(function (f) { blist.appendChild(foodCard(f, capMg)); });
     }
   }
@@ -580,12 +604,12 @@
   }
   function schedule(delay) { clearTimeout(state.timer); state.timer = setTimeout(run, delay); }
   function run() {
-    if (state.kidneyOn && !kidneyValid()) return;
+    if (!CONDITIONS.every(limitsValid)) return;
     var ticket = ++state.request;
     var targets = Object.keys(state.targets).map(function (id) { return id + ":" + state.targets[id]; }).join(",");
     var what = state.preset ? "goal=" + state.preset : "targets=" + encodeURIComponent(targets);
     var path = "/api/recommend?limit=" + state.limit + "&top_n=" + state.topN + "&" + what +
-      "&portion=" + state.portion + (state.portion === "custom" ? "&grams=" + state.grams : "") + kidneyParam() +
+      "&portion=" + state.portion + (state.portion === "custom" ? "&grams=" + state.grams : "") + CONDITIONS.map(limitParam).join("") +
       "&variety=" + state.variety;
     $("foods").setAttribute("aria-busy", "true");
     getJSON(path).then(function (data) {
@@ -609,8 +633,10 @@
     if (ok) { $("grams").removeAttribute("aria-invalid"); state.grams = g; renderPlans(); schedule(400); }
     else $("grams").setAttribute("aria-invalid", "true");
   });
-  $("kidney-on").addEventListener("change", function () {
-    state.kidneyOn = $("kidney-on").checked; renderKidney(); schedule(0);
+  CONDITIONS.forEach(function (name) {
+    $(name + "-on").addEventListener("change", function () {
+      state.cond[name].on = $(name + "-on").checked; renderLimits(name); schedule(0);
+    });
   });
 
   /* settings can come from the link, e.g. ?goal=low_carb&portion=serving or ?targets=protein:80,fiber:70 */
@@ -634,16 +660,18 @@
     if (g >= meta.grams_range[0] && g <= meta.grams_range[1]) { state.grams = g; $("grams").value = String(g); }
     var limit = Number(q.get("limit"));
     if (meta.plans.some(function (p) { return p.limit === limit; })) state.limit = limit;
-    if (q.get("kidney") !== null) {          // ?kidney=on (NKF defaults) or ?kidney=protein:20,phosphorus:250
-      state.kidneyOn = true;
-      if (q.get("kidney") !== "on") {
-        var given = {};
-        q.get("kidney").split(",").forEach(function (part) { var kv = part.split(":"); given[kv[0]] = Number(kv[1]); });
-        meta.kidney_options.forEach(function (o) {
-          state.kidney[o.id] = { on: o.id in given, value: o.id in given ? given[o.id] : o.default };
-        });
-      }
-    }
+    // ?kidney=on (defaults) or ?kidney=protein:20,phosphorus:250; the same for ?diabetes=on or ?diabetes=carbs:60
+    CONDITIONS.forEach(function (name) {
+      var v = q.get(name);
+      if (v === null) return;
+      state.cond[name].on = true;
+      if (v === "on") return;
+      var given = {};
+      v.split(",").forEach(function (part) { var kv = part.split(":"); given[kv[0]] = Number(kv[1]); });
+      meta[name + "_options"].forEach(function (o) {
+        state.cond[name].limits[o.id] = { on: o.id in given, value: o.id in given ? given[o.id] : o.default };
+      });
+    });
   }
 
   getJSON("/api/meta").then(function (meta) {
@@ -651,9 +679,10 @@
     state.preset = meta.default.goal;
     state.targets = Object.assign({}, meta.goals.filter(function (g) { return g.id === meta.default.goal; })[0].sliders);
     state.limit = meta.default.limit; state.topN = meta.default.top_n; state.variety = meta.default_variety;
-    meta.kidney_options.forEach(function (o) { state.kidney[o.id] = { on: true, value: o.default }; });
+    CONDITIONS.forEach(function (name) {
+      meta[name + "_options"].forEach(function (o) { state.cond[name].limits[o.id] = { on: true, value: o.default }; });
+    });
     readLink(meta);
-    $("source").textContent = meta.source + " · " + num(meta.foods) + " foods";
     renderSettings(); run();
   }).catch(function (err) { showError(err.message); });
 })();

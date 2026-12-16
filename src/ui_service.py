@@ -8,7 +8,8 @@ import dataset
 from ranking import (recommend, rank_by_similarity, pick_with_variety, clusters_by_distance, cluster_centroids,
                      cluster_labels, scaled_table, make_profile, food_descriptions, PRESETS)
 from constraints import (selected_table, SODIUM_COLUMN, filter_by_sodium, load_serving_grams,
-                         kidney_table, KIDNEY_CAPS, PHOSPHORUS_COLUMN)
+                         kidney_table, KIDNEY_CAPS, PHOSPHORUS_COLUMN,
+                         diabetes_table, DIABETES_CAPS, CARB_COLUMN, SUGAR_COLUMN)
 
 here = Path(__file__).resolve()
 PROJECT_ROOT = here.parent.parent
@@ -63,6 +64,18 @@ KIDNEY_LIMITS = {
     "potassium": ("Potassium, K", "Potassium", "mg", 100, 2000),
     "phosphorus": (PHOSPHORUS_COLUMN, "Phosphorus", "mg", 50, 1000),
     "protein": ("Protein", "Protein", "g", 5, 60),
+}
+
+# Diabetes limits per meal the user can edit, same form as KIDNEY_LIMITS. Defaults are constraints.DIABETES_CAPS
+# (45 g carbohydrate, the low end of the carb-counting range; 10 g total sugars, standing in for an added-sugar
+# limit because USDA has no added-sugar value). A food with no sugar value is treated as unsafe, like the filter
+DIABETES_LIMITS = {
+    "carbs": (CARB_COLUMN, "Carbs", "g", 5, 150),
+    "sugar": (SUGAR_COLUMN, "Sugar", "g", 1, 60),
+}
+CONDITIONS = {   # name -> (editable limits, defaults, per-100 g table the filter reads)
+    "kidney": (KIDNEY_LIMITS, KIDNEY_CAPS, kidney_table),
+    "diabetes": (DIABETES_LIMITS, DIABETES_CAPS, diabetes_table),
 }
 
 
@@ -241,10 +254,16 @@ def nutrient_options():
     return rows
 
 
+def limit_options(condition):
+    """Returns a condition's editable limits with their defaults and allowed range"""
+    limits, defaults, _ = CONDITIONS[condition]
+    return [{"id": key, "label": label, "unit": unit, "default": defaults[column], "min": lo, "max": hi}
+            for key, (column, label, unit, lo, hi) in limits.items()]
+
+
 def kidney_options():
     """Returns the editable kidney limits with their NKF defaults and allowed range"""
-    return [{"id": key, "label": label, "unit": unit, "default": KIDNEY_CAPS[column], "min": lo, "max": hi}
-            for key, (column, label, unit, lo, hi) in KIDNEY_LIMITS.items()]
+    return limit_options("kidney")
 
 
 def meta():
@@ -258,7 +277,7 @@ def meta():
     return {"title": "DASH Food Recommender", "source": source,
             "nutrient_options": nutrient_options(), "pct_steps": PCT_STEPS, "max_targets": MAX_TARGETS,
             "portions": list(PORTIONS), "grams_range": [MIN_GRAMS, MAX_GRAMS],
-            "kidney_options": kidney_options(), "variety_choices": list(VARIETY), "default_variety": DEFAULT_VARIETY,
+            "kidney_options": kidney_options(), "diabetes_options": limit_options("diabetes"), "variety_choices": list(VARIETY), "default_variety": DEFAULT_VARIETY,
             "foods": int(len(selected_table)), "nutrients": n_nutrients,
             "goals": goals, "plans": PLANS, "top_n_choices": list(TOP_N_CHOICES),
             "beta": BETA, "default": {"goal": DEFAULT_GOAL, "limit": DEFAULT_LIMIT, "top_n": DEFAULT_TOP_N}}
@@ -293,13 +312,19 @@ def parse_targets(targets):
 
 def parse_kidney(kidney):
     """Checks kidney limits {limit id: amount per meal} and returns {column: amount}, or None when off"""
-    if not kidney:
+    return parse_limits("kidney", kidney)
+
+
+def parse_limits(condition, given):
+    """Checks a condition's limits {limit id: amount per meal} and returns {column: amount}, or None when off"""
+    if not given:
         return None
+    limits = CONDITIONS[condition][0]
     caps = {}
-    for key, value in kidney.items():
-        if key not in KIDNEY_LIMITS:
-            raise ValueError("Unknown kidney limit: %s" % key)
-        column, label, unit, lo, hi = KIDNEY_LIMITS[key]
+    for key, value in given.items():
+        if key not in limits:
+            raise ValueError("Unknown %s limit: %s" % (condition, key))
+        column, label, unit, lo, hi = limits[key]
         if not lo <= value <= hi:
             raise ValueError("%s limit must be between %g and %g %s" % (label, lo, hi, unit))
         caps[column] = float(value)
@@ -309,14 +334,30 @@ def parse_kidney(kidney):
 def kidney_check(fdc_id, g, caps):
     """Returns each kidney limit for one food: amount in the portion (None if USDA has no value) and
     whether it is over. A missing value counts as over, like the filter"""
+    return limit_check("kidney", fdc_id, g, caps)
+
+
+def limit_check(condition, fdc_id, g, caps):
+    """Returns each of a condition's limits for one food: amount in the portion (None if USDA has no value)
+    and whether it is over. A missing value counts as over, like the filter"""
+    limits, _, table = CONDITIONS[condition]
     rows = []
     for column, cap in caps.items():
-        key = next(k for k, v in KIDNEY_LIMITS.items() if v[0] == column)
-        per100 = kidney_table.loc[fdc_id, column]
+        key = next(k for k, v in limits.items() if v[0] == column)
+        per100 = table.loc[fdc_id, column]
         value = None if pd.isna(per100) else float(per100) * g / 100
-        rows.append({"id": key, "label": KIDNEY_LIMITS[key][1], "unit": KIDNEY_LIMITS[key][2],
+        rows.append({"id": key, "label": limits[key][1], "unit": limits[key][2],
                      "value": value, "limit": cap, "over": value is None or value > cap})
     return rows
+
+
+def passes(ids, caps, table, grams_each):
+    """True for foods whose amount of every capped nutrient in their portion is at most its cap
+    (a missing value fails, like the filters in constraints.py)"""
+    if not caps:
+        return pd.Series(True, index=ids)
+    amounts = table.loc[ids, list(caps)].mul(grams_each / 100, axis=0)
+    return amounts.le(pd.Series(caps)).all(axis=1)
 
 
 def portion_setting(portion, grams):
@@ -342,7 +383,7 @@ def portion_of(fdc_id, grams):
     return float(grams), "%g g" % grams
 
 
-def describe_foods(ids, scores, clusters, targeted, limit, grams=100, kidney_caps=None):
+def describe_foods(ids, scores, clusters, targeted, limit, grams=100, kidney_caps=None, diabetes_caps=None):
     later_set = set(food_kinds["later"])
     """Returns one dictionary per food (in the order given) with the numbers the page shows.
     Sodium and the nutrient chips are for the portion checked, not per 100 g"""
@@ -356,7 +397,8 @@ def describe_foods(ids, scores, clusters, targeted, limit, grams=100, kidney_cap
         sodium = float(row[SODIUM_COLUMN]) * g / 100
         group = food_groups.get(fdc_id) if len(food_groups) else None
         kidney = kidney_check(fdc_id, g, kidney_caps) if kidney_caps else []
-        reasons = (["sodium"] if sodium > cap else []) + [k["label"].lower() for k in kidney if k["over"]]
+        diabetes = limit_check("diabetes", fdc_id, g, diabetes_caps) if diabetes_caps else []
+        reasons = (["sodium"] if sodium > cap else []) + [k["label"].lower() for k in kidney + diabetes if k["over"]]
         foods.append({
             "rank": rank,
             "fdc_id": int(fdc_id),
@@ -369,6 +411,7 @@ def describe_foods(ids, scores, clusters, targeted, limit, grams=100, kidney_cap
             "sodium": sodium,
             "over_cap": bool(sodium > cap),
             "kidney": kidney,
+            "diabetes": diabetes,
             "reasons": reasons,
             "needs_prep": bool(fdc_id in later_set),
             "chips": [{"label": display_name(c)[0] if c in NUTRIENT_DISPLAY else NUTRIENT_OPTIONS[COLUMN_TO_ID[c]][1],
@@ -380,12 +423,13 @@ def describe_foods(ids, scores, clusters, targeted, limit, grams=100, kidney_cap
 
 
 def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=None, portion="100g", grams=100,
-        kidney=None, variety=DEFAULT_VARIETY):
+        kidney=None, variety=DEFAULT_VARIETY, diabetes=None):
     """Runs the recommender for one profile and returns everything the page shows:
     the profile, the four pipeline steps, the recommended foods, and the best foods the filter blocked.
     targets: custom slider settings {nutrient id: percentile}; None uses the preset `goal`.
     portion: "100g", "serving" (each food's USDA serving) or "custom" (`grams` for every food).
     kidney: kidney limits per meal {limit id: amount}, e.g. {"protein": 15}; None turns kidney mode off.
+    diabetes: diabetes limits per meal, e.g. {"carbs": 45, "sugar": 10}; None turns diabetes mode off.
     variety: "low" (closest matches only), "medium" or "high" (fewer near-copies of the same food)"""
     if variety not in VARIETY:
         raise ValueError("variety must be one of %s" % list(VARIETY))
@@ -398,10 +442,13 @@ def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=Non
         target_columns, goal, label = parse_targets(targets), "custom", "Custom targets"
     portion_grams = portion_setting(portion, grams)
     kidney_caps = parse_kidney(kidney)
+    diabetes_caps = parse_limits("diabetes", diabetes)
     targeted = set(target_columns)
     profile = make_profile(scaled_table, target_columns, limit, grams=portion_grams)
     if kidney_caps:
         profile["kidney_caps"] = kidney_caps
+    if diabetes_caps:
+        profile["diabetes_caps"] = diabetes_caps
     cap = sodium_cap(limit)
 
     # everyday foods first; raw / unprepared foods only fill in when there aren't enough others
@@ -416,30 +463,31 @@ def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=Non
     members = cluster_labels[cluster_labels == nearest].index.difference(not_in_main).difference(food_kinds["later"])
     member_grams = pd.Series([portion_of(i, portion_grams)[0] for i in members], index=members)
     over = members[selected_table.loc[members, SODIUM_COLUMN] * member_grams / 100 > cap]
-    over_kidney = pd.Index([])
-    if kidney_caps:      # foods that pass sodium but break a kidney limit (missing value = unsafe)
-        passed = members.difference(over)
-        amounts = kidney_table.loc[passed, list(kidney_caps)].mul(member_grams[passed] / 100, axis=0)
-        over_kidney = passed[~amounts.le(pd.Series(kidney_caps)).all(axis=1)]
-    removed = over.union(over_kidney)
+    # each filter is counted on the foods the earlier ones kept: sodium, then kidney, then diabetes
+    passed = members.difference(over)
+    ok = passes(passed, kidney_caps, kidney_table, member_grams[passed])
+    over_kidney = passed[~ok.to_numpy()]
+    passed = passed[ok.to_numpy()]
+    ok = passes(passed, diabetes_caps, diabetes_table, member_grams[passed])
+    over_diabetes = passed[~ok.to_numpy()]
+    removed = over.union(over_kidney).union(over_diabetes)
 
     recommended = describe_foods(result.index, result["scores"], result["cluster"], targeted, limit,
-                                 portion_grams, kidney_caps)
+                                 portion_grams, kidney_caps, diabetes_caps)
 
     blocked = []
     if len(removed):
         blocked_scores = rank_by_similarity(scaled_table.loc[removed], profile["u"], top_n)
         blocked = describe_foods(blocked_scores.index, blocked_scores, pd.Series(nearest, index=blocked_scores.index),
-                                 targeted, limit, portion_grams, kidney_caps)
+                                 targeted, limit, portion_grams, kidney_caps, diabetes_caps)
 
     def side_picks(ids, n):
         """The n foods among ids that best fit the goal and pass every limit (for the side sections)"""
         ids = ids.intersection(scaled_table.index)
         grams_each = pd.Series([portion_of(i, portion_grams)[0] for i in ids], index=ids)
         ok = selected_table.loc[ids, SODIUM_COLUMN] * grams_each / 100 <= cap
-        if kidney_caps:
-            amounts = kidney_table.loc[ids, list(kidney_caps)].mul(grams_each / 100, axis=0)
-            ok &= amounts.le(pd.Series(kidney_caps)).all(axis=1)
+        ok &= passes(ids, kidney_caps, kidney_table, grams_each)
+        ok &= passes(ids, diabetes_caps, diabetes_table, grams_each)
         safe = ids[ok.to_numpy()]
         if not len(safe):
             return []
@@ -447,7 +495,7 @@ def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=Non
         order = pick_with_variety(scaled_table.loc[safe], all_scores, n, diversity)
         scores = all_scores.loc[order]
         return describe_foods(scores.index, scores, cluster_labels.loc[scores.index],
-                              targeted, limit, portion_grams, kidney_caps)
+                              targeted, limit, portion_grams, kidney_caps, diabetes_caps)
 
     drinks = side_picks(alcoholic_drinks, N_DRINKS)        # alcoholic drinks: not food, shown on the side
     baby_foods = side_picks(food_kinds["baby"], N_BABY)     # an option some adults may use
@@ -457,6 +505,10 @@ def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=Non
     if kidney_caps and "Protein" in kidney_caps and protein_target >= 0.6:
         warnings.append("A high-protein goal conflicts with the kidney protein limit of %g g per meal, "
                         "so these foods match your goal less closely." % kidney_caps["Protein"])
+    for column, word in [(CARB_COLUMN, "carb"), (SUGAR_COLUMN, "sugar")]:
+        if diabetes_caps and column in diabetes_caps and target_columns.get(column, 0.5) >= 0.6:
+            warnings.append("A high-%s goal conflicts with the diabetes %s limit of %g g per meal, "
+                            "so these foods match your goal less closely." % (word, word, diabetes_caps[column]))
 
     target_rows = []
     for column, pct in target_columns.items():
@@ -469,10 +521,13 @@ def run(goal=DEFAULT_GOAL, limit=DEFAULT_LIMIT, top_n=DEFAULT_TOP_N, targets=Non
                     "portion": portion, "grams": grams if portion == "custom" else None,
                     "kidney": [{"id": next(k for k, v in KIDNEY_LIMITS.items() if v[0] == c), "limit": v}
                                for c, v in kidney_caps.items()] if kidney_caps else [],
+                    "diabetes": [{"id": next(k for k, v in DIABETES_LIMITS.items() if v[0] == c), "limit": v}
+                                 for c, v in diabetes_caps.items()] if diabetes_caps else [],
                     "warnings": warnings, "variety": variety,
                     "targets": target_rows, "other_nutrients": int(scaled_table.shape[1]) - len(target_columns)},
         "steps": {"nearest_cluster": nearest, "cluster_size": int(len(members)),
-                  "removed": int(len(over)), "removed_kidney": int(len(over_kidney)), "top_n": top_n,
+                  "removed": int(len(over)), "removed_kidney": int(len(over_kidney)),
+                  "removed_diabetes": int(len(over_diabetes)), "top_n": top_n,
                   "clusters_used": int(result["cluster"].nunique()) if len(result) else 0},
         "foods": recommended,
         "blocked": blocked,

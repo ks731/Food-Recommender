@@ -376,3 +376,65 @@ def test_high_protein_is_no_longer_only_poultry():
 def test_bad_variety_is_rejected():
     with pytest.raises(ValueError):
         run("low_carb", 1500, 5, variety="extreme")
+
+
+# ---- diabetes limits ----
+from ui_service import DIABETES_LIMITS
+from constraints import diabetes_table, DIABETES_CAPS
+
+DIAB = {"carbs": 45, "sugar": 10}
+
+
+def test_meta_offers_diabetes_limits_with_project_defaults():
+    options = {o["id"]: o for o in meta()["diabetes_options"]}
+    assert set(options) == set(DIABETES_LIMITS)
+    for key, (column, *_rest) in DIABETES_LIMITS.items():
+        assert options[key]["default"] == DIABETES_CAPS[column]
+
+
+@pytest.mark.parametrize("portion", ["100g", "serving", "custom"])
+@pytest.mark.parametrize("goal", GOALS)
+def test_diabetes_foods_stay_under_every_limit(goal, portion):
+    data = run(goal, 1500, 10, portion=portion, grams=200, diabetes=DIAB)
+    assert len(data["foods"]) == 10
+    for food in data["foods"]:
+        assert food["sodium"] <= sodium_cap(1500) and not food["reasons"]
+        for key, limit in DIAB.items():
+            amount = diabetes_table.loc[food["fdc_id"], DIABETES_LIMITS[key][0]] * food["grams"] / 100
+            assert amount <= limit                     # NaN (unknown sugar) would fail this too
+        assert {k["id"] for k in food["diabetes"]} == set(DIAB)
+
+
+def test_diabetes_off_gives_the_old_results():
+    assert run("high_fiber", 1500, 10) == run("high_fiber", 1500, 10, diabetes=None) == run("high_fiber", 1500, 10, diabetes={})
+    assert run("high_fiber", 1500, 10)["steps"]["removed_diabetes"] == 0
+
+
+def test_kidney_and_diabetes_together():
+    data = run("low_calorie", 1500, 10, kidney=NKF, diabetes=DIAB, portion="serving")
+    assert len(data["foods"]) == 10
+    for food in data["foods"]:
+        assert not food["reasons"] and food["kidney"] and food["diabetes"]
+    for side in data["drinks"] + data["baby_foods"]:
+        assert not side["reasons"]
+    s = data["steps"]
+    assert s["removed_kidney"] > 0 and s["removed_diabetes"] > 0
+
+
+def test_unknown_sugar_counts_as_a_reason():
+    data = run("high_calcium", 1500, 10, diabetes={"sugar": 10})
+    unknown = [f for f in data["blocked"] if any(k["value"] is None for k in f["diabetes"])]
+    for food in unknown:
+        assert "sugar" in food["reasons"]
+
+
+def test_high_carb_goal_with_diabetes_warns():
+    assert run(limit=1500, top_n=5, targets={"carbs": 80}, diabetes=DIAB)["profile"]["warnings"]
+    assert not run(limit=1500, top_n=5, targets={"carbs": 80})["profile"]["warnings"]
+    assert not run("low_carb", 1500, 5, diabetes=DIAB)["profile"]["warnings"]
+
+
+@pytest.mark.parametrize("diabetes", [{"salt": 10}, {"carbs": 1}, {"sugar": 999}])
+def test_bad_diabetes_limits_are_rejected(diabetes):
+    with pytest.raises(ValueError):
+        run("low_carb", 1500, 5, diabetes=diabetes)
