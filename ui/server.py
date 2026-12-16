@@ -116,7 +116,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, service.run(goal, limit, top_n, targets=parse_targets(query),
                                                 portion=portion, grams=grams,
                                                 kidney=parse_pairs(query, "kidney", float),
-                                                variety=query.get("variety", [service.DEFAULT_VARIETY])[0]))
+                                                variety=query.get("variety", [service.DEFAULT_VARIETY])[0],
+                                                diabetes=parse_pairs(query, "diabetes", float)))
             else:
                 self.send_json(404, {"error": "Not found"})
         except ValueError as err:

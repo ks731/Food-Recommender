@@ -67,7 +67,14 @@ def test_recommend_endpoint_takes_kidney_limits(base_url):
     assert all(not f["reasons"] for f in data["foods"])
 
 
-@pytest.mark.parametrize("query", ["variety=extreme", "kidney=protein", "kidney=protein:abc", "kidney=salt:10", "kidney=protein:1",
+def test_recommend_endpoint_takes_diabetes_limits(base_url):
+    status, _, body = get(base_url + "/api/recommend?goal=low_carb&diabetes=carbs:45,sugar:10&kidney=protein:15")
+    data = json.loads(body)
+    assert status == 200 and {k["id"] for k in data["profile"]["diabetes"]} == {"carbs", "sugar"}
+    assert all(not f["reasons"] for f in data["foods"])
+
+
+@pytest.mark.parametrize("query", ["diabetes=carbs", "diabetes=sugar:abc", "diabetes=salt:5", "variety=extreme", "kidney=protein", "kidney=protein:abc", "kidney=salt:10", "kidney=protein:1",
                                    "goal=nope", "limit=999", "top_n=7", "top_n=abc", "limit=",
                                    "targets=protein", "targets=protein:abc", "targets=salt:50",
                                    "portion=cup", "portion=custom&grams=5", "grams=abc"])
